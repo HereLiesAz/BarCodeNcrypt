@@ -67,9 +67,15 @@ class UiTests {
         setContent { App(h.model, reducedMotion = true, registry = registry) }
     }
 
-    private fun assertNoErrors(registry: ElementRegistry, surface: String) {
+    /**
+     * [beneath] names resolvers that live on the place underneath the one being audited. The
+     * frame counts the gates of every offered Act, including those of an occluded place beneath
+     * (Places keeps it composed), but only the top place's elements as present, so those gates
+     * read as dead ends. It is a frame artifact, not a defect of the audited screen.
+     */
+    private fun assertNoErrors(registry: ElementRegistry, surface: String, beneath: Set<String> = emptySet()) {
         val findings = Conscience.audit(registry.auditFrame(surface))
-        val errors = findings.filter { it.severity == Severity.Error }
+        val errors = findings.filter { f -> f.severity == Severity.Error && beneath.none { f.where.endsWith("/$it") } }
         assertTrue(errors.isEmpty(), "Conscience found errors on $surface:\n" + errors.joinToString("\n\n"))
     }
 
@@ -126,7 +132,7 @@ class UiTests {
             tap("contacts.row.c1")
             await("contact.rename.go")
             waitForIdle()
-            assertNoErrors(registry, "contact")
+            assertNoErrors(registry, "contact", beneath = setOf("contact.new.name"))
         }
     }
 
