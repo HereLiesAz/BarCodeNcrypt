@@ -45,7 +45,7 @@ class SessionState(
     private val settingsStore: AppSettingsStore,
     private val lock: PasswordLock,
     private val cpu: CoroutineDispatcher = Dispatchers.Default,
-    private val onLocked: () -> Unit = {},
+    private val onLocked: (clearClipboard: Boolean) -> Unit = {},
     private val reset: StorageReset = StorageReset { },
     /** True when the platform could not even open its storage; [load] then reports it unreadable. */
     private val startupFault: Boolean = false,
@@ -154,11 +154,15 @@ class SessionState(
         return Outcome.Done
     }
 
-    /** Puts the lock back on without leaving the app. */
-    fun lockNow(): Outcome {
+    /**
+     * Puts the lock back on. Everything in memory that is plaintext or a key password is scrubbed.
+     * [clearClipboard] also removes decrypted text copied to the clipboard; leaving the app passes
+     * false, because copying a message to paste it elsewhere is the point of leaving.
+     */
+    fun lockNow(clearClipboard: Boolean = true): Outcome {
         if (record == null) return Outcome.Failed(Refusal.Invalid)
         draft.clear()
-        onLocked()
+        onLocked(clearClipboard)
         phase = Phase.Locked
         return Outcome.Done
     }

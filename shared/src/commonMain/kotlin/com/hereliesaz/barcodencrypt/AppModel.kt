@@ -44,7 +44,7 @@ class AppModel(
     startupFault: Boolean = false,
 ) {
     // Locking scrubs every holder of plaintext, key passwords and undo snapshots.
-    val session = SessionState(lockStore, settingsStore, lock, cpu, onLocked = { scrub() }, reset = reset, startupFault = startupFault)
+    val session = SessionState(lockStore, settingsStore, lock, cpu, onLocked = { clearClipboard -> scrub(); if (clearClipboard) clipboard.clearSensitive() }, reset = reset, startupFault = startupFault)
     val contacts = ContactsState(scope, book, scanner)
     val compose = ComposeState(channel, contacts, session, clipboard, cpu)
     val open = OpenState(channel, contacts, cpu)

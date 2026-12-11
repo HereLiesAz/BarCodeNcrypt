@@ -153,3 +153,40 @@ drop-in: the data layer never stores key passwords, identifies barcodes by `Long
 restore for a deleted contact or key, and has sessions with a foreign key to its own contacts, so
 mixing its session store with an in-memory contact book would violate that key. A `ContactBook`
 adapter over `ContactRepository`/`BarcodeRepository` is the next step.
+
+## Text actions are single-flight
+
+`TextActions` runs one operation at a time. While `encrypt`, `decrypt`, `replaceWithPlain` or `undo`
+is in flight `busy` is true, a second call returns `TextResult.Busy` without doing anything, and the
+Acts `text.encrypt`, `text.decrypt`, `text.replace` and `text.restore` carry the gate `text.idle`
+(at the source text), so their controls are blocked rather than queued. The keyboard disables its
+buttons for the same period.
+
+Each operation captures the target and a generation number (bumped by every `attach` and `detach`)
+before it first waits, and checks both after every wait (reading the field, sealing or opening,
+writing). If the field was detached or replaced meanwhile it writes nothing, reveals nothing and
+records nothing for the new target. `replaceWithPlain` writes only when the whole token that was
+opened (not just its prefix) is still at the place it was found.
+
+## Unreadable storage and the reset
+
+`SessionState.Phase` has two phases beyond the usual: `Unreadable` (the stored lock or settings
+cannot be read, or the platform could not open storage at all) and `Wiped` (after the reset). A
+stored lock always means `Locked`; unreadable settings are never turned into defaults.
+
+`storage.reset` is the one Act that destroys something no inverse can bring back: everything stored
+on the device. It is an `alter` of `storage.contents` that declares no inverse (so it reads as
+irreversible and heavy), gated by `storage.confirmed`, which resolves at the `storage.confirm`
+field and holds only while the person has typed `ERASE`. There is no confirmation dialog, in line
+with the rest of the model: the gate is the deliberate step. It is offered only on the unreadable
+screen, and `resetStorage` refuses to run in any other phase.
+
+## Locking scrubs memory
+
+`SessionState.lockNow` calls `AppModel.scrub()`, and so does leaving the screen on Android. It
+clears: key passwords on the contact book and on the pairings in `ContactsState`; the undo
+snapshots for deleted contacts and keys (`removedContacts`, `removedPairings`: they hold barcode
+values and passwords, so an undo after a lock answers `Expired`); the key drafts; the compose draft
+and sealed output; the open screen's input, extra password and opened text; every `TextActions`
+(the selection menu's and any made with `AppModel.newTextActions()`); the lock and reset drafts.
+A deliberate lock also clears decrypted text from the clipboard; leaving the app does not.

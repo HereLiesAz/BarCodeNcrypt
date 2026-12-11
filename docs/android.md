@@ -129,7 +129,10 @@ anything else, selection read-only  ->  Encrypt: the token is shown with Copy (n
 flag). The text is handed over as a `StagedTextTarget`; on an encrypt the staged result goes back as
 `EXTRA_PROCESS_TEXT` with `RESULT_OK` and the activity finishes. Decrypting does not write
 anything unless the person presses "Put in place" (editable fields only). If the app is locked the
-shared unlock screen is shown first; the decrypt then runs by itself. The activity is out of
+shared unlock screen is shown first. The activity is exported, so any app can start it with any
+text: it therefore never decrypts by itself. A token in the text only puts the screen in Decrypt
+mode; the open, which is counted against the sender's limit and unseals plaintext, happens when the
+person presses Decrypt (the `text.decrypt` Act). The activity is out of
 recents, has no history entry, and is `FLAG_SECURE`. When it leaves the screen the app locks again.
 
 Play: no permission, no data leaves the device, the text is used only for the action chosen and is
@@ -190,9 +193,47 @@ See [`data/storage.md`](data/storage.md). `createAndroidDataLayer` builds the Ro
 `versionCode` is `versionBuild`. No build task changes it. To move the version code on:
 
 ~~~
-./gradlew bumpVersionBuild     # edits version.properties; commit the change
+./gradlew bumpVersionBuild     # edits version.properties in place; commit the change
 ./gradlew :app:bundleRelease -PversionBuild=42   # one-off override, file untouched
 ~~~
+
+A missing `version.properties`, a value that is not a whole number, or a `-PversionBuild` below the
+file's `versionBuild` fails the build: the override can raise the version code, never lower it.
+
+## Clipboard
+
+`AndroidClipboard` marks every clip sensitive (`ClipDescription.EXTRA_IS_SENSITIVE` on Android 13
+and newer; before that the same `android.content.extra.IS_SENSITIVE` key that keyboards and
+password managers already honour). Decrypted text copied from a message (`copySensitive`) is
+cleared 30 seconds later, and when the person locks the app on purpose (Settings, Lock now). It is
+cleared only if it is still ours: each such copy carries a label unique to it and the clipboard is
+wiped only when its current clip still has that label (readable from the background, unlike the
+text), so something copied since is left alone. Leaving the app does not clear it, because copying
+a message in order to paste it elsewhere is the point of leaving; the timer does.
+
+Limits, stated plainly: the timer runs in the app's process, so if the system kills the process
+first the clip stays until something replaces it; keyboards and other apps with a clipboard history
+may keep their own copy, which the app cannot reach; and any app with focus can read the clipboard
+while the clip is there. The sealed token (ciphertext) is also marked sensitive but is not cleared.
+
+## Which screens can scan
+
+Any activity that draws the shared `App` can reach a scan (share a text, open Contacts, open a key).
+Each of them extends `SecureHostActivity`, which registers the camera permission host and attaches
+it to the scanner while the activity is started, so the prompt always belongs to the activity on
+screen. `ProcessTextActivity` draws `TextApp`, which has no scan. When no host is attached a scan
+returns Unavailable rather than hanging.
+
+## Memory and locking
+
+Leaving the screen (any `SecureHostActivity.onStop`, not a rotation) runs `AppModel.scrub()`:
+key passwords, the compose draft and its sealed output, the open screen's input and opened text,
+every text target (the selection menu's and the keyboard's own), the contacts' undo snapshots (they
+hold barcode values and passwords) and key drafts. Then the lock is put back when there is one.
+The keyboard (`BarcodeInputMethodService`) has its own `TextActions` from `AppModel.newTextActions()`,
+so it cannot detach the selection menu's target, and it does not show an opened message while the
+app is locked. Barcode values of stored keys stay in memory for the life of the process (they are
+needed to open any message); the lock gates their use, it does not erase them.
 
 ## Release builds
 
@@ -204,8 +245,20 @@ See [`data/storage.md`](data/storage.md). `createAndroidDataLayer` builds the Ro
 Signing values are read, first found wins, from the environment (`KEYSTORE_PATH`,
 `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`), then `keystore.properties` (`storeFile`,
 `storePassword`, `keyAlias`, `keyPassword`), then `local.properties`. If any of the four is missing
-the release build is signed with the debug key, so it builds without secrets (CI does this) and
-Play rejects it. R8 and resource shrinking are on for release.
+the release build is signed with the debug key, so it builds without secrets (`ci.yml` does this
+as a compile check) and Play rejects it. R8 and resource shrinking are on for release.
+
+**Release workflows must require signing.** Pass `-Prelease.requireSigning=true` (or set the
+environment variable `CI_RELEASE=true`) and `assembleRelease` / `bundleRelease` fail, through the
+`verifyReleaseSigning` task, when the four values are not all present, instead of quietly producing
+a debug-signed artifact:
+
+~~~
+./gradlew :app:bundleRelease -Prelease.requireSigning=true
+~~~
+
+The central `android-github-release` and `android-play-release` workflows should add that flag (or
+the variable) to their Gradle invocation. Without it they get the fallback.
 
 The central workflows in `HereLiesAz/workflows` (`android-github-release`, `android-play-release`;
 requested in `.github/workflow-request.yml`) check this repository out and build it with the Gradle

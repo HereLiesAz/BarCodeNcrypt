@@ -92,7 +92,24 @@ class InMemoryClipboard : Clipboard {
     var text: String? = null
         private set
 
+    /** True when the current text was put there by [copySensitive]. */
+    var sensitive: Boolean = false
+        private set
+
     override suspend fun copy(text: String) {
         this.text = text
+        sensitive = false
+    }
+
+    override suspend fun copySensitive(text: String) {
+        this.text = text
+        sensitive = true
+    }
+
+    override fun clearSensitive() {
+        if (sensitive) {
+            text = null
+            sensitive = false
+        }
     }
 }

@@ -247,6 +247,8 @@ internal class BarcodeFrameAnalyzer(
             detector.process(input)
                 .addOnSuccessListener { codes ->
                     var accepted: String? = null
+                    // A frame with no code ends the streak: reads must be consecutive.
+                    if (codes.isEmpty()) debounce.offer(null, SystemClock.elapsedRealtime())
                     for (code in codes) {
                         accepted = debounce.offer(code.rawValue, SystemClock.elapsedRealtime())
                         if (accepted != null) break

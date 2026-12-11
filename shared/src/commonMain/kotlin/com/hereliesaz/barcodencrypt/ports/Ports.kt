@@ -114,6 +114,16 @@ interface AppSettingsStore {
 
 interface Clipboard {
     suspend fun copy(text: String)
+
+    /**
+     * Copies decrypted text. A platform that can, clears it again after a short while (only if it
+     * is still what is on the clipboard) and in [clearSensitive]. Defaults to a plain [copy].
+     */
+    suspend fun copySensitive(text: String) = copy(text)
+
+    /** Removes what [copySensitive] put on the clipboard, if it is still there. */
+    fun clearSensitive() {
+    }
 }
 
 sealed interface ScanResult {

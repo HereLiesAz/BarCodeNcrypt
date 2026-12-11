@@ -3,12 +3,10 @@ package com.hereliesaz.barcodencrypt.text
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.snapshotFlow
 import com.hereliesaz.barcodencrypt.TextApp
-import com.hereliesaz.barcodencrypt.state.SessionState
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -18,6 +16,10 @@ import kotlinx.coroutines.launch
  * the screen closes, so focus returns to the caller. When the selection is read-only (a web page,
  * a received message) nothing can be written back: decrypting shows the message, encrypting offers
  * the token to copy.
+ *
+ * It never decrypts on its own. The activity is exported, so an intent from any app reaches it; a
+ * token in the text only selects the Decrypt screen, and the open (which is counted, and shows
+ * plaintext) happens when the person presses Decrypt.
  *
  * All the rules are in `:shared` ([com.hereliesaz.barcodencrypt.text.TextActions]); this class
  * reads the intent, hands the text over as a [StagedTextTarget] and delivers what comes back.
@@ -40,14 +42,19 @@ class ProcessTextActivity : SecureHostActivity() {
         staged = target
         val model = container.model
 
+        // This activity is exported, so any app can start it with any text. Starting it must never open
+        // a message: opening spends one of the sender's allowed opens and unseals plaintext. The screen
+        // only looks at the text (no key is touched) and offers Decrypt; the person presses it.
         // Hosting recreations would start from the original text again, so the manifest asks to
         // handle them; a recreation after process death starts over with the system's copy.
         scope.launch {
-            model.text.attach(target)
-            if (plan == ProcessAction.Decrypt) {
-                // Choosing "decrypt" is the person's say; wait for the unlock if there is one.
-                snapshotFlow { model.session.phase }.first { it == SessionState.Phase.Ready }
-                model.text.decrypt()
+            try {
+                model.text.attach(target)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                setResult(RESULT_CANCELED)
+                finish()
             }
         }
         setContent {

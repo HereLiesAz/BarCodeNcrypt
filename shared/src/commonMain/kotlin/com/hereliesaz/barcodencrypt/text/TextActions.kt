@@ -342,7 +342,7 @@ class TextActions(
     /** Copies the opened message. */
     suspend fun copyRevealed(): TextResult {
         val shown = revealed ?: return finish(TextResult.NothingSelected)
-        clipboard.copy(shown.text)
+        clipboard.copySensitive(shown.text)
         return finish(TextResult.Copied)
     }
 

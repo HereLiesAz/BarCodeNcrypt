@@ -339,6 +339,53 @@ class AuditFixTests {
     }
 
     @Test
+    fun `decrypted text on the clipboard is cleared by a deliberate lock but not by leaving the app`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val clock = TestCrypto()
+            val a = Harness(backgroundScope, clock)
+            val b = Harness(backgroundScope, clock)
+            a.contactWithKey("Bob", "shared-barcode")
+            b.contactWithKey("Alice", "shared-barcode")
+            b.ready()
+            a.model.session.load()
+            a.model.session.draft.password = "long enough pw"
+            a.model.session.draft.confirm = "long enough pw"
+            a.model.sessionActs.onboardSetLock.engage()
+
+            val sender = GatedTarget("clip me")
+            b.model.text.attach(sender)
+            b.model.text.encrypt()
+            a.model.text.attach(GatedTarget(sender.text))
+            assertIs<TextResult.Opened>(a.model.text.decrypt())
+            assertEquals(TextResult.Copied, a.model.text.copyRevealed())
+            assertEquals("clip me", a.clipboard.text)
+            assertTrue(a.clipboard.sensitive)
+
+            a.model.session.lockNow(clearClipboard = false)
+            assertEquals("clip me", a.clipboard.text, "leaving the app keeps the copy so it can be pasted elsewhere")
+
+            a.model.session.lockNow()
+            assertNull(a.clipboard.text, "a deliberate lock clears decrypted text from the clipboard")
+        }
+
+    @Test
+    fun `looking at a token never opens it`() = runTest(UnconfinedTestDispatcher()) {
+        val (alice, bob) = readyPair(backgroundScope)
+        val sender = GatedTarget("hello")
+        alice.model.text.attach(sender)
+        alice.model.text.encrypt()
+
+        // What an exported entry point does on a foreign intent: attach, and nothing more.
+        bob.model.text.attach(GatedTarget(sender.text))
+        assertEquals(com.hereliesaz.barcodencrypt.text.TextMode.Decrypt, bob.model.text.mode)
+        assertNull(bob.model.text.revealed)
+        assertEquals(0, bob.device.opened.size, "no open was counted without a press")
+
+        assertIs<TextResult.Opened>(bob.model.text.decrypt())
+        assertEquals(1, bob.device.opened.size)
+    }
+
+    @Test
     fun `scrub also drops what an extra keyboard holder was working on`() = runTest(UnconfinedTestDispatcher()) {
         val (alice, _) = readyPair(backgroundScope)
         val own = alice.model.newTextActions()

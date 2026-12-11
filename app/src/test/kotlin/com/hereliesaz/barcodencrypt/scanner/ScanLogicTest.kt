@@ -81,12 +81,35 @@ class ScanLogicTest {
     }
 
     @Test
-    fun `unacceptable reads in between break the streak`() {
+    fun `a frame with no code between two reads breaks the streak`() {
         val debounce = ScanDebounce(required = 2)
         assertNull(debounce.offer("123", 0))
-        assertNull(debounce.offer("", 10))
-        // The blank frame is ignored, so the streak carries on from the earlier read.
-        assertEquals("123", debounce.offer("123", 20))
+        assertNull(debounce.offer(null, 10))
+        // The empty frame ended the streak: this read is the first of a new one.
+        assertNull(debounce.offer("123", 20))
+        assertEquals("123", debounce.offer("123", 30))
+    }
+
+    @Test
+    fun `a blank or oversized read also breaks the streak`() {
+        val debounce = ScanDebounce(required = 2)
+        assertNull(debounce.offer("123", 0))
+        assertNull(debounce.offer("   ", 10))
+        assertNull(debounce.offer("123", 20))
+        assertNull(debounce.offer("x".repeat(ScanPlan.MAX_VALUE_LENGTH + 1), 30))
+        assertNull(debounce.offer("123", 40))
+        assertEquals("123", debounce.offer("123", 50))
+    }
+
+    @Test
+    fun `three reads in a row are needed when three are required, and any break restarts the count`() {
+        val debounce = ScanDebounce(required = 3)
+        assertNull(debounce.offer("9", 0))
+        assertNull(debounce.offer("9", 10))
+        assertNull(debounce.offer(null, 20))
+        assertNull(debounce.offer("9", 30))
+        assertNull(debounce.offer("9", 40))
+        assertEquals("9", debounce.offer("9", 50))
     }
 
     @Test
