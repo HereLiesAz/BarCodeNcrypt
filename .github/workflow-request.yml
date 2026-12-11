@@ -1,0 +1,14 @@
+# Central workflow selection / request file. Declarative, not executable.
+# Menu and policy: HereLiesAz/workflows docs/WORKFLOW_POLICY.md and
+# HereLiesAz/workflows-starter-template.
+#
+# Local by design:  .github/workflows/ci.yml (CI runs here; reported through ci-report)
+requested:
+  - android-github-release
+  - android-play-release
+
+new_workflow_request:
+  name: ""
+  purpose: ""
+  required_inputs: []
+  required_secrets: []
