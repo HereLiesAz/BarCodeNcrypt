@@ -157,10 +157,8 @@ fun ComposeScreen(m: AppModel) {
             }
         }
         Field(Ids.MessageField, "Message", c.text, { c.text = it }, "compose.text", singleLine = false)
-        Box(Modifier.fillMaxWidth().element(Ids.ComposeKeyPassword)) {
-            if (c.needsKeyPassword) {
-                Field(Ids.ComposeKeyPasswordInput, "Key password", c.keyPassword, { c.keyPassword = it }, "compose.keypassword", secret = true)
-            }
+        if (c.needsKeyPassword) {
+            Field(Ids.ComposeKeyPassword, "Key password", c.keyPassword, { c.keyPassword = it }, "compose.keypassword", secret = true)
         }
         BasicText("Expires", style = Type.Quiet, modifier = Modifier.padding(top = 12.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()).element(Ids.ComposeTtl)) {
