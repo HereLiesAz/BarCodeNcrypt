@@ -4,6 +4,7 @@ import com.hereliesaz.barcodencrypt.crypto.CryptoProvider
 import com.hereliesaz.barcodencrypt.crypto.OpenedMessage
 import com.hereliesaz.barcodencrypt.crypto.OpenedMessageStore
 import com.hereliesaz.barcodencrypt.crypto.SessionStore
+import com.hereliesaz.barcodencrypt.crypto.StorageCorruptException
 import com.hereliesaz.barcodencrypt.crypto.StoredSession
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -89,8 +90,9 @@ class RoomSessionStore(private val dao: SessionDao, private val sealer: FieldSea
     override suspend fun sessions(contactId: String): List<StoredSession> =
         dao.forContact(contactId).map { row ->
             // An unreadable row is reported, not hidden: skipping it would let the channel start a
-            // fresh session and mask the damage. (Map to StorageCorruptException once it lands.)
-            val state = sealer.openOrThrow(row.sealedState, stateAad(contactId, row.sessionId))
+            // fresh session and mask the damage.
+            val state = sealer.open(row.sealedState, stateAad(contactId, row.sessionId))
+                ?: throw StorageCorruptException("stored session failed authentication")
             StoredSession(row.sessionId, state, row.updatedAt)
         }
 
@@ -111,22 +113,27 @@ class RoomOpenedMessageStore(
     override suspend fun get(messageId: ByteArray): OpenedMessage? {
         val id = messageId.toHex()
         val row = dao.get(id) ?: return null
-        val plain = sealer.openOrThrow(row.sealedPlaintext, plaintextAad(id))
-        return OpenedMessage(plain, row.opens, row.openCountMax, row.expiresAt)
+        val plain = sealer.open(row.sealedPlaintext, plaintextAad(id))
+            ?: throw StorageCorruptException("stored opened message failed authentication")
+        return OpenedMessage(plain, row.opens, row.openCountMax, row.expiresAt, row.contactId, row.proof)
     }
 
     override suspend fun put(messageId: ByteArray, message: OpenedMessage) {
         val id = messageId.toHex()
         val sealed = sealer.seal(message.plaintext, plaintextAad(id))
-        dao.put(OpenedMessageEntity(id, sealed, message.opens, message.openCountMax, message.expiresAtMs))
+        dao.put(OpenedMessageEntity(id, sealed, message.opens, message.openCountMax, message.expiresAtMs, message.contactId, message.proof))
     }
 
     override suspend fun delete(messageId: ByteArray) {
         dao.delete(messageId.toHex())
     }
 
-    /** Removes messages past their expiry. Call at start-up and now and then; returns how many went. */
-    suspend fun purgeExpired(now: Long = crypto.nowMillis()): Int = dao.purgeExpired(now)
+    override suspend fun purgeExpired(nowMs: Long) {
+        dao.purgeExpired(nowMs)
+    }
+
+    /** As [purgeExpired] at the current time, returning how many entries were removed. */
+    suspend fun purgeExpiredCount(nowMs: Long = crypto.nowMillis()): Int = dao.purgeExpired(nowMs)
 
     private fun plaintextAad(id: String) = aad("opened", id)
 }

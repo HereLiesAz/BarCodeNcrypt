@@ -23,7 +23,7 @@ class DataLayer(
     val openedMessageStore = RoomOpenedMessageStore(database.openedMessages(), sealer, crypto)
 
     /** Drops opened messages past their expiry. Run it at start-up. */
-    suspend fun purgeExpired(): Int = openedMessageStore.purgeExpired()
+    suspend fun purgeExpired(): Int = openedMessageStore.purgeExpiredCount()
 
     override fun close() = database.close()
 }

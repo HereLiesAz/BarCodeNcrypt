@@ -5,6 +5,7 @@ import com.hereliesaz.barcodencrypt.crypto.OpenResult
 import com.hereliesaz.barcodencrypt.crypto.OpenedMessage
 import com.hereliesaz.barcodencrypt.crypto.Pairing
 import com.hereliesaz.barcodencrypt.crypto.SecureChannel
+import com.hereliesaz.barcodencrypt.crypto.StorageCorruptException
 import com.hereliesaz.barcodencrypt.crypto.StoredSession
 import com.hereliesaz.barcodencrypt.crypto.TestCrypto
 import java.io.File
@@ -21,6 +22,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+
+private fun om(text: String, opens: Int, max: Int?, expires: Long?) =
+    OpenedMessage(text.encodeToByteArray(), opens, max, expires, "c", ByteArray(32) { 5 })
 
 class DataLayerTest {
     private val crypto = TestCrypto()
@@ -77,7 +81,7 @@ class DataLayerTest {
         val c = data.contacts.create("VisibleContactName")
         data.barcodes.add(c.id, "label", marker)
         data.sessionStore.save(c.id, StoredSession(ByteArray(16) { 7 }, message.encodeToByteArray(), 1))
-        data.openedMessageStore.put(ByteArray(16) { 9 }, OpenedMessage(message.encodeToByteArray(), 1, null, null))
+        data.openedMessageStore.put(ByteArray(16) { 9 }, om(message, 1, null, null))
         data.close()
         layers.clear()
 
@@ -167,7 +171,7 @@ class DataLayerTest {
         val row = data.database.sessions().forContact(c.id).single()
         val bad = row.sealedState.copyOf().also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() }
         data.database.sessions().put(SessionEntity(contactId = c.id, sessionId = row.sessionId, sealedState = bad, updatedAt = 1))
-        assertFailsWith<SealedFieldException> { data.sessionStore.sessions(c.id) }
+        assertFailsWith<StorageCorruptException> { data.sessionStore.sessions(c.id) }
     }
 
     @Test
@@ -175,14 +179,16 @@ class DataLayerTest {
         val data = open()
         val store = data.openedMessageStore
         fun id(n: Int) = ByteArray(16) { n.toByte() }
-        store.put(id(1), OpenedMessage("old".encodeToByteArray(), 1, null, crypto.now - 1))
-        store.put(id(2), OpenedMessage("fresh".encodeToByteArray(), 1, 3, crypto.now + 60_000))
-        store.put(id(3), OpenedMessage("forever".encodeToByteArray(), 2, null, null))
+        store.put(id(1), om("old", 1, null, crypto.now - 1))
+        store.put(id(2), om("fresh", 1, 3, crypto.now + 60_000))
+        store.put(id(3), om("forever", 2, null, null))
 
         assertEquals(1, data.purgeExpired())
         assertNull(store.get(id(1)))
         assertEquals("fresh", store.get(id(2))!!.plaintext.decodeToString())
         assertEquals(3, store.get(id(2))!!.openCountMax)
+        assertEquals("c", store.get(id(2))!!.contactId)
+        assertContentEquals(ByteArray(32) { 5 }, store.get(id(2))!!.proof)
         assertEquals(2, store.get(id(3))!!.opens)
 
         crypto.now += 120_000

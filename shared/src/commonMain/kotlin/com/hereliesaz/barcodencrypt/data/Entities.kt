@@ -72,4 +72,8 @@ class OpenedMessageEntity(
     val opens: Int,
     val openCountMax: Int?,
     val expiresAt: Long?,
+    /** The local contact handle the message was opened for. */
+    val contactId: String,
+    /** Hash of the exact token, so a re-open must present the same token. Not secret. */
+    @ColumnInfo(typeAffinity = ColumnInfo.BLOB) val proof: ByteArray,
 )
