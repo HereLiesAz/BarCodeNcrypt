@@ -1,11 +1,10 @@
-# Central workflow menu / request. Metadata only, not executable Actions.
-# See HereLiesAz/workflows: docs/WORKFLOW_POLICY.md, templates/repository-workflow-request.yml
+# Central workflow selection / request file. Declarative, not executable.
+# Menu and policy: HereLiesAz/workflows docs/WORKFLOW_POLICY.md and
+# HereLiesAz/workflows-starter-template.
 #
-# Local by design:  ci.yml          (CI runs in this repository; reported via ci-report)
-# Centralized:      jules-glee.yml  (jules-glee)
-#                   backup.yml      (context-backup)
+# Local by design:  .github/workflows/ci.yml (CI runs here; reported through ci-report)
 requested:
-  - android-github-release   # replaces the removed release.yml (build + sign + tag)
+  - android-github-release
 
 new_workflow_request:
   name: ""
