@@ -127,7 +127,7 @@ class Ratchet(private val crypto: CryptoProvider) {
         val chain = state.recvChain
         if (chain == null) return if (target > state.received) null else state
         val remote = state.dhRemote ?: return null
-        var ck = chain
+        var ck: ByteArray = chain
         var n = state.received
         val stash = state.skipped.toMutableList()
         while (n < target) {
