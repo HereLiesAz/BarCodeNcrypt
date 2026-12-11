@@ -1,5 +1,7 @@
 package com.hereliesaz.barcodencrypt
 
+import com.hereliesaz.aznavrail.updates.AzUpdateChecker
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -26,6 +28,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         if (LogConfig.LIFECYCLE_MAIN_ACTIVITY) Log.d(TAG, "onCreate")
         super.onCreate(savedInstanceState)
+        // Checks the installed distribution channel without blocking startup.
+        AzUpdateChecker.check(this, "HereLiesAz/BarCodeNcrypt")
 
         setContent {
             BarcodencryptTheme {
