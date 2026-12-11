@@ -612,7 +612,7 @@ class TextTests {
         val words = all.map { TextWords.of(it) }
         // Opened shows the plaintext itself; the others each say something different.
         assertEquals(words.size, words.toSet().size, "no two results share their words: $words")
-        assertTrue(all.all { TextWords.outcomeOf(it) is Outcome })
+        all.forEach { TextWords.outcomeOf(it) }
     }
 
     @Test
