@@ -2,6 +2,7 @@ package com.hereliesaz.barcodencrypt.crypto
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlinx.coroutines.async
@@ -93,8 +94,110 @@ class SecureChannelTest {
         assertEquals(1, bob.expectOpened(bob.channel.open(token, listOf(bobSeesAlice))).opensRemaining)
         assertEquals(0, bob.expectOpened(bob.channel.open(token, listOf(bobSeesAlice))).opensRemaining)
         assertEquals(OpenResult.Exhausted, bob.channel.open(token, listOf(bobSeesAlice)))
-        assertEquals(0, bob.opened.size, "exhausted plaintext is deleted")
-        assertEquals(OpenResult.NoMatch, bob.channel.open(token, listOf(bobSeesAlice)), "cannot be decrypted afresh")
+        assertEquals(0, bob.opened.only().plaintext.size, "the text is gone; a tombstone remains")
+        assertEquals(OpenResult.Exhausted, bob.channel.open(token, listOf(bobSeesAlice)), "stays exhausted")
+    }
+
+    @Test
+    fun aSingleOpenMessageIsNeverStoredReadable() = runTest {
+        val token = alice.channel.seal(aliceSeesBob, "read once", MessageLimits(openCountMax = 1))
+        assertEquals("read once", bob.expectOpened(bob.channel.open(token, listOf(bobSeesAlice))).text)
+        assertEquals(0, bob.opened.only().plaintext.size)
+        assertEquals(OpenResult.Exhausted, bob.channel.open(token, listOf(bobSeesAlice)))
+    }
+
+    @Test
+    fun aForgedCopyOfAKnownHeaderCannotBurnTheOpenCount() = runTest {
+        val token = alice.channel.seal(aliceSeesBob, "mine", MessageLimits(openCountMax = 2))
+        bob.expectOpened(bob.channel.open(token, listOf(bobSeesAlice)))
+        val real = Envelope.parse(token)!!
+        val forged = Envelope.encode(real.headerBytes, ByteArray(real.sealed.size) { 7 })
+        repeat(3) { assertEquals(OpenResult.NoMatch, bob.channel.open(forged, listOf(bobSeesAlice))) }
+        assertEquals("mine", bob.expectOpened(bob.channel.open(token, listOf(bobSeesAlice))).text)
+    }
+
+    @Test
+    fun reopeningNamesTheRightContactAmongSeveral() = runTest {
+        val pairings = listOf(Pairing("carol", "1111111111111"), bobSeesAlice, Pairing("dave", "2222222222222"))
+        val token = alice.channel.seal(aliceSeesBob, "who sent this")
+        assertEquals("alice", bob.expectOpened(bob.channel.open(token, pairings)).contactId)
+        assertEquals("alice", bob.expectOpened(bob.channel.open(token, pairings.reversed())).contactId)
+        assertEquals("alice", bob.expectOpened(bob.channel.open(token, emptyList())).contactId)
+    }
+
+    @Test
+    fun aLongConversationKeepsWorkingThroughTheChannel() = runTest {
+        repeat(6) { round ->
+            val out = alice.channel.seal(aliceSeesBob, "a$round")
+            assertEquals("a$round", bob.expectOpened(bob.channel.open(out, listOf(bobSeesAlice))).text)
+            val back = bob.channel.seal(bobSeesAlice, "b$round")
+            assertEquals("b$round", alice.expectOpened(alice.channel.open(back, listOf(aliceSeesBob))).text)
+        }
+    }
+
+    @Test
+    fun expiredCachedMessagesArePurged() = runTest {
+        val token = alice.channel.seal(aliceSeesBob, "brief", MessageLimits(ttlMs = 1_000))
+        bob.expectOpened(bob.channel.open(token, listOf(bobSeesAlice)))
+        assertEquals(1, bob.opened.size)
+        crypto.now += 1_001
+        bob.channel.purgeExpired()
+        assertEquals(0, bob.opened.size)
+    }
+
+    @Test
+    fun anOverflowingTtlDoesNotExpireTheMessage() = runTest {
+        val token = alice.channel.seal(aliceSeesBob, "forever", MessageLimits(ttlMs = Long.MAX_VALUE))
+        assertEquals("forever", bob.expectOpened(bob.channel.open(token, listOf(bobSeesAlice))).text)
+        assertEquals("forever", bob.expectOpened(bob.channel.open(token, listOf(bobSeesAlice))).text)
+    }
+
+    @Test
+    fun unreadableStoredStateIsReportedNotSwallowed() = runTest {
+        alice.channel.seal(aliceSeesBob, "one")
+        alice.sessions.corrupt("bob")
+        assertFailsWith<StorageCorruptException> { alice.channel.seal(aliceSeesBob, "two") }
+    }
+
+    @Test
+    fun aTokenWithALowOrderRatchetKeyIsRejectedNotThrown() = runTest {
+        val token = alice.channel.seal(aliceSeesBob, "legit")
+        bob.expectOpened(bob.channel.open(token, listOf(bobSeesAlice)))
+        val real = Envelope.parse(token)!!
+        val evil = MessageHeader(
+            real.header.sessionId, ByteArray(32), 0, 1, null, null, crypto.nowMillis(),
+        ).encode()
+        assertEquals(OpenResult.NoMatch, bob.channel.open(Envelope.encode(evil, ByteArray(40)), listOf(bobSeesAlice)))
+        val next = alice.channel.seal(aliceSeesBob, "still fine")
+        assertEquals("still fine", bob.expectOpened(bob.channel.open(next, listOf(bobSeesAlice))).text)
+    }
+
+    @Test
+    fun theExpensiveDerivationRunsOnlyWhenItMustAndFailuresAreRemembered() = runTest {
+        val counting = CountingCrypto()
+        val a = Device(counting)
+        val b = Device(counting)
+        val token = a.channel.seal(aliceSeesBob, "first")
+        assertEquals(1, counting.argon2Runs, "sender derives once for a new session")
+
+        val bystanders = listOf(Pairing("carol", "1111111111111"), Pairing("dave", "2222222222222"))
+        counting.argon2Runs = 0
+        b.expectOpened(b.channel.open(token, bystanders + bobSeesAlice))
+        assertEquals(3, counting.argon2Runs, "an unknown session costs one derivation per candidate")
+
+        counting.argon2Runs = 0
+        val second = a.channel.seal(aliceSeesBob, "second")
+        b.expectOpened(b.channel.open(second, bystanders + bobSeesAlice))
+        assertEquals(0, counting.argon2Runs, "a known session needs no derivation, whoever else is listed")
+
+        val stranger = Device(counting).channel.seal(Pairing("x", "9999999999999"), "noise")
+        counting.argon2Runs = 0
+        assertEquals(OpenResult.NoMatch, b.channel.open(stranger, listOf(bobSeesAlice)))
+        assertEquals(1, counting.argon2Runs)
+        assertEquals(OpenResult.NoMatch, b.channel.open(stranger, listOf(bobSeesAlice)))
+        assertEquals(1, counting.argon2Runs, "the same failure is not paid for twice")
+        val retry = Pairing("alice", "9999999999999")
+        assertEquals("noise", b.expectOpened(b.channel.open(stranger, listOf(retry))).text, "a different pairing is still tried")
     }
 
     @Test
