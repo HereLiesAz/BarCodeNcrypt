@@ -89,6 +89,31 @@ class UiTests {
     }
 
     @Test
+    fun `unreadable storage is said plainly and the reset waits for the typed word`() = runComposeUiTest {
+        val registry = ElementRegistry()
+        var wiped = 0
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val h = Harness(scope, startupFault = true, reset = com.hereliesaz.barcodencrypt.ports.StorageReset { wiped++ })
+            show(h, registry)
+            await("storage.unreadable")
+            waitForIdle()
+            assertNoErrors(registry, "unreadable")
+
+            tap("storage.reset")
+            waitForIdle()
+            assertTrue(wiped == 0, "nothing is erased before the word is typed")
+
+            type("storage.confirm", "ERASE")
+            tap("storage.reset")
+            await("storage.wiped")
+            assertTrue(wiped == 1)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun `a lock keeps the app closed until the right password`() = runComposeUiTest {
         val crypto = TestCrypto()
         withHarness(crypto) { h, _ ->
