@@ -1,8 +1,9 @@
 pluginManagement {
     repositories {
+        // Portal first: the Kotlin plugin markers resolve from it, as in Conveyance's own build.
+        gradlePluginPortal()
         google()
         mavenCentral()
-        gradlePluginPortal()
         maven { url = uri("https://jitpack.io") }
     }
 }
