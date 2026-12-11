@@ -62,7 +62,7 @@ jobs:
         run: ./gradlew :app:assembleDebug --stacktrace
 
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: ./gradlew :app:testDebugUnitTest :shared:desktopTest --stacktrace
 
       - name: Lint
         run: ./gradlew :app:lintDebug --stacktrace
