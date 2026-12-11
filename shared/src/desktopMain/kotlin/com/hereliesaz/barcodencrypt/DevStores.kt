@@ -38,6 +38,10 @@ class DevOpenedStore : OpenedMessageStore {
     override suspend fun delete(messageId: ByteArray) {
         items.remove(key(messageId))
     }
+
+    override suspend fun purgeExpired(nowMs: Long) {
+        items.entries.removeAll { (_, m) -> m.expiresAtMs != null && m.expiresAtMs < nowMs }
+    }
 }
 
 /** The system clipboard, through AWT. */

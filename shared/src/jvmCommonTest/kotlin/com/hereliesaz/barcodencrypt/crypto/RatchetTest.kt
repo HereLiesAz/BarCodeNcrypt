@@ -110,16 +110,22 @@ class RatchetTest {
     @Test
     fun tamperingWithAnyByteFailsAndLeavesStateUsable() {
         val (alice, bob) = pair()
-        val (_, good) = send(alice, "intact")
-        val raw = Envelope.encode(good.headerBytes, good.sealed)
-        val payloadStart = Envelope.PREFIX.length
-        // Flip one bit in the header region and one in the ciphertext region.
-        for (position in listOf(payloadStart + 10, raw.length - 3)) {
-            val chars = raw.toCharArray()
-            chars[position] = if (chars[position] == 'A') 'B' else 'A'
-            val forged = Envelope.parse(String(chars))
-            if (forged != null) assertNull(receive(bob, forged), "tampered at $position")
+        val (_, good) = send(alice, "intact", MessageLimits(ttlMs = 60_000, openCountMax = 3))
+        var rejected = 0
+        // Flip one bit in every byte of the header and of the sealed payload, one at a time.
+        for (i in good.headerBytes.indices) {
+            val header = good.headerBytes.copyOf().also { it[i] = (it[i].toInt() xor 1).toByte() }
+            val parsed = runCatching { MessageHeader.decode(header).first }.getOrNull()
+            if (parsed == null) { rejected++; continue }
+            assertNull(receive(bob, ParsedEnvelope(parsed, header, good.sealed)), "header byte $i")
+            rejected++
         }
+        for (i in good.sealed.indices) {
+            val sealed = good.sealed.copyOf().also { it[i] = (it[i].toInt() xor 1).toByte() }
+            assertNull(receive(bob, ParsedEnvelope(good.header, good.headerBytes, sealed)), "sealed byte $i")
+            rejected++
+        }
+        assertEquals(good.headerBytes.size + good.sealed.size, rejected)
         assertEquals("intact", assertNotNull(receive(bob, good)).second)
     }
 

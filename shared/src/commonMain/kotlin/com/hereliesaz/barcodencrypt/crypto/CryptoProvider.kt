@@ -20,7 +20,8 @@ data class Argon2Params(
     val length: Int = 32,
 ) {
     init {
-        require(iterations >= 1 && memoryKiB >= 8 && parallelism >= 1 && length >= 16)
+        require(iterations >= 1 && parallelism >= 1 && length >= 16)
+        require(memoryKiB >= 8 * parallelism) { "memory must be at least 8 KiB per lane" }
     }
 }
 

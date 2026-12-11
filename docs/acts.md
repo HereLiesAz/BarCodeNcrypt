@@ -96,3 +96,20 @@ draw its own surface (`Surface()`), which `App` places above everything. Desktop
   fields carry content descriptions and Acts carry roles and state descriptions.
 - The plaintext screen has no `FLAG_SECURE` equivalent yet (Android window flag, phase 6).
 - No attempt limiter on the unlock screen beyond Argon2 cost.
+
+## Conscience and stacked places
+
+`Places` keeps the place beneath the top one composed. The audit frame counts the gates of every
+Act that is offered, including those of the occluded place beneath, but counts only the top
+place's elements as present. A gate that resolves on the place beneath therefore reads as a
+proven `DeadEnd` while the place above is showing. The contact screen test excludes that one
+resolver (`contact.new.name`, on the contacts list) for this reason. It is an artifact of the
+frame, not a defect of the screen, and is worth reporting to Conveyance.
+
+## Data layer
+
+The desktop entry point still runs on memory-only stores. Wiring `openDesktopDataLayer` is not a
+drop-in: the data layer never stores key passwords, identifies barcodes by `Long` ids, has no
+restore for a deleted contact or key, and has sessions with a foreign key to its own contacts, so
+mixing its session store with an in-memory contact book would violate that key. A `ContactBook`
+adapter over `ContactRepository`/`BarcodeRepository` is the next step.

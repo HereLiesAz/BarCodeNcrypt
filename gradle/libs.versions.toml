@@ -46,6 +46,8 @@ sqlite = "2.6.2"
 securityCrypto = "1.1.0"
 navigationCompose = "2.9.8"
 hilt = "2.61"
+roomKmp = "2.8.5"
+sqliteBundled = "2.6.2"
 argon2kt = "1.6.0"
 
 [libraries]
@@ -110,6 +112,9 @@ tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "
 androidx-monitor = { group = "androidx.test", name = "monitor", version.ref = "monitor" }
 sqlcipher-android = { module = "net.zetetic:android-database-sqlcipher", version.ref = "sqlcipher" }
 androidx-sqlite = { module = "androidx.sqlite:sqlite", version.ref = "sqlite" }
+room-runtime = { module = "androidx.room:room-runtime", version.ref = "roomKmp" }
+room-compiler = { module = "androidx.room:room-compiler", version.ref = "roomKmp" }
+sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqliteBundled" }
 security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
 
 [plugins]
@@ -122,3 +127,4 @@ google-services = { id = "com.google.gms.google-services", version.ref = "google
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+androidx-room = { id = "androidx.room", version.ref = "roomKmp" }
