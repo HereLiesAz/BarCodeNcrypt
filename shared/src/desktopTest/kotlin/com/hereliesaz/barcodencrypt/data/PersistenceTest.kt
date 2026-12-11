@@ -216,7 +216,7 @@ class PersistenceTest {
     }
 
     @Test
-    fun settingsRoundTripAndDefaultWhenMissingOrDamaged() = runBlocking<Unit> {
+    fun settingsRoundTripAndAreDefaultsWhenMissingButCorruptWhenDamaged() = runBlocking<Unit> {
         val dir = newDir()
         val data = open(dir)
         assertEquals(AppSettings(), data.settingsStore.load())
@@ -226,7 +226,8 @@ class PersistenceTest {
         assertEquals(chosen, data.reopen(dir).settingsStore.load())
 
         File(dir, DataLayer.SETTINGS_BLOB).writeBytes(ByteArray(40) { 7 })
-        assertEquals(AppSettings(), layers.last().settingsStore.load())
+        // Damaged is not "first run": defaults would walk past a lock stored beside them.
+        assertFailsWith<StorageCorruptException> { layers.last().settingsStore.load() }
     }
 
     @Test
