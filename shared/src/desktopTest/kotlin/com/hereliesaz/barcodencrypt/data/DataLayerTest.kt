@@ -42,7 +42,7 @@ class DataLayerTest {
     }
 
     @Test
-    fun contactsAndBarcodesRoundTripWithSealedValues() = runBlocking {
+    fun contactsAndBarcodesRoundTripWithSealedValues() = runBlocking<Unit> {
         val data = open()
         val alice = data.contacts.create("Alice")
         val info = data.barcodes.add(alice.id, "book", "9780201633610", KeyType.PRODUCT_CODE)
@@ -59,7 +59,7 @@ class DataLayerTest {
     }
 
     @Test
-    fun aSealedValueMovedToAnotherContactDoesNotOpen() = runBlocking {
+    fun aSealedValueMovedToAnotherContactDoesNotOpen() = runBlocking<Unit> {
         val data = open()
         val a = data.contacts.create("A")
         val b = data.contacts.create("B")
@@ -73,7 +73,7 @@ class DataLayerTest {
     }
 
     @Test
-    fun rawDatabaseBytesHoldNoPlaintextBarcodeOrMessage() = runBlocking {
+    fun rawDatabaseBytesHoldNoPlaintextBarcodeOrMessage() = runBlocking<Unit> {
         val dir = newDir()
         val data = open(dir)
         val marker = "9780201633610-PLAINTEXT-MARKER"
@@ -97,7 +97,7 @@ class DataLayerTest {
     }
 
     @Test
-    fun dataSurvivesReopeningAndTheKeyIsStable() = runBlocking {
+    fun dataSurvivesReopeningAndTheKeyIsStable() = runBlocking<Unit> {
         val dir = newDir()
         val first = open(dir)
         val c = first.contacts.create("Bob")
@@ -125,7 +125,7 @@ class DataLayerTest {
     }
 
     @Test
-    fun deletingAContactCascadesToBarcodesAndSessions() = runBlocking {
+    fun deletingAContactCascadesToBarcodesAndSessions() = runBlocking<Unit> {
         val data = open()
         val keep = data.contacts.create("Keep")
         val drop = data.contacts.create("Drop")
@@ -142,14 +142,14 @@ class DataLayerTest {
     }
 
     @Test
-    fun savingASessionForAnUnknownContactIsRefused() = runBlocking {
+    fun savingASessionForAnUnknownContactIsRefused() = runBlocking<Unit> {
         val data = open()
         assertFailsWith<Exception> { data.sessionStore.save("nobody", StoredSession(ByteArray(16), byteArrayOf(1), 1)) }
         Unit
     }
 
     @Test
-    fun sessionSaveReplacesTheSameSessionAndKeepsDifferentOnes() = runBlocking {
+    fun sessionSaveReplacesTheSameSessionAndKeepsDifferentOnes() = runBlocking<Unit> {
         val data = open()
         val c = data.contacts.create("C")
         val s1 = ByteArray(16) { 1 }
@@ -164,7 +164,7 @@ class DataLayerTest {
     }
 
     @Test
-    fun aTamperedSessionRowIsReportedNotHidden() = runBlocking {
+    fun aTamperedSessionRowIsReportedNotHidden() = runBlocking<Unit> {
         val data = open()
         val c = data.contacts.create("C")
         data.sessionStore.save(c.id, StoredSession(ByteArray(16) { 1 }, byteArrayOf(1, 2, 3), 1))
@@ -175,7 +175,7 @@ class DataLayerTest {
     }
 
     @Test
-    fun expiredOpenedMessagesArePurgedAndOthersKept() = runBlocking {
+    fun expiredOpenedMessagesArePurgedAndOthersKept() = runBlocking<Unit> {
         val data = open()
         val store = data.openedMessageStore
         fun id(n: Int) = ByteArray(16) { n.toByte() }
@@ -198,7 +198,7 @@ class DataLayerTest {
     }
 
     @Test
-    fun twoDatabasesDriveARealSecureChannelEndToEnd() = runBlocking {
+    fun twoDatabasesDriveARealSecureChannelEndToEnd() = runBlocking<Unit> {
         val alice = open()
         val bob = open()
         // Each side calls the other by its own local handle, which is its contact id.
