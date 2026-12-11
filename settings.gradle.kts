@@ -25,4 +25,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "BarCodeNcrypt"
 include(":app")
+include(":shared")
  
