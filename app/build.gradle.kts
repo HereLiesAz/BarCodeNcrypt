@@ -10,23 +10,42 @@ plugins {
 // ---- Versioning -------------------------------------------------------------------------------
 // version.properties is the single source: versionName = major.minor.patch, versionCode = versionBuild.
 // Nothing increments it during a build. Run `./gradlew bumpVersionBuild` (and commit the file) to
-// move versionCode on, or pass -PversionBuild=N (for example from CI) to override it for one build.
+// move versionCode on, or pass -PversionBuild=N (for example from CI) to raise it for one build.
+// A missing file, a value that is not a number, or an override below the file's value is a build error.
 val versionFile = rootProject.file("version.properties")
-val versionProps = Properties().apply {
-    if (versionFile.exists()) versionFile.inputStream().use { load(it) }
+if (!versionFile.exists()) {
+    // A missing file used to mean versionCode 1 and versionName 0.0.0: a build that Play would take
+    // as a first upload and then refuse every real one after it.
+    throw GradleException("version.properties is missing. It is the only source of versionName and versionCode; restore it (git checkout version.properties).")
 }
-val appVersionCode = (providers.gradleProperty("versionBuild").orNull ?: versionProps.getProperty("versionBuild", "1")).toInt()
+val versionProps = Properties().apply { versionFile.inputStream().use { load(it) } }
+
+fun versionNumber(name: String): Int = versionProps.getProperty(name)?.trim()?.toIntOrNull()
+    ?: throw GradleException("version.properties: $name must be a whole number")
+
+val fileVersionBuild = versionNumber("versionBuild")
+val overrideVersionBuild = providers.gradleProperty("versionBuild").orNull?.let { raw ->
+    val n = raw.trim().toIntOrNull() ?: throw GradleException("-PversionBuild must be a whole number, got '$raw'")
+    if (n < fileVersionBuild) {
+        throw GradleException("-PversionBuild=$n would lower versionCode below $fileVersionBuild, the value in version.properties. Play rejects a lower versionCode.")
+    }
+    n
+}
+val appVersionCode = overrideVersionBuild ?: fileVersionBuild
 val appVersionName = listOf("versionMajor", "versionMinor", "versionPatch")
-    .joinToString(".") { versionProps.getProperty(it, "0") }
+    .joinToString(".") { versionNumber(it).toString() }
 
 tasks.register("bumpVersionBuild") {
     group = "versioning"
     description = "Adds one to versionBuild (the Play versionCode) in version.properties. Never runs as part of a build."
     doLast {
-        val props = Properties().apply { versionFile.inputStream().use { load(it) } }
-        val next = props.getProperty("versionBuild", "0").toInt() + 1
-        props.setProperty("versionBuild", next.toString())
-        versionFile.outputStream().use { props.store(it, "versionBuild is the Play versionCode; raise it with: ./gradlew bumpVersionBuild") }
+        // Edited in place so the comment at the top of the file survives.
+        val text = versionFile.readText()
+        val line = Regex("^versionBuild=(\\d+)\\s*$", RegexOption.MULTILINE)
+        val current = line.find(text)?.groupValues?.get(1)?.toInt()
+            ?: throw GradleException("version.properties has no versionBuild=<number> line")
+        val next = current + 1
+        versionFile.writeText(line.replace(text, "versionBuild=$next"))
         println("versionBuild is now $next")
     }
 }
@@ -34,7 +53,9 @@ tasks.register("bumpVersionBuild") {
 // ---- Release signing --------------------------------------------------------------------------
 // Values come from the environment (CI), then keystore.properties, then local.properties. When none
 // is configured, release builds are signed with the debug key so `assembleRelease` and
-// `bundleRelease` still work without secrets; Play rejects such a bundle, so it cannot ship by accident.
+// `bundleRelease` still work without secrets (CI compile checks, local builds); Play rejects such a
+// bundle. A release workflow passes -Prelease.requireSigning=true (or sets CI_RELEASE=true), which
+// turns that fallback into a build failure, so a debug-signed artifact cannot come out of it.
 fun propertiesFile(name: String) = Properties().apply {
     val file = rootProject.file(name)
     if (file.exists()) file.inputStream().use { load(it) }
@@ -46,6 +67,33 @@ val localProps = propertiesFile("local.properties")
 fun signingValue(envKey: String, propKey: String): String? =
     sequenceOf(System.getenv(envKey), keystoreProps.getProperty(propKey), localProps.getProperty(propKey))
         .firstOrNull { !it.isNullOrBlank() }
+
+val storePath = signingValue("KEYSTORE_PATH", "storeFile")
+val storePass = signingValue("KEYSTORE_PASSWORD", "storePassword")
+val keyAliasValue = signingValue("KEY_ALIAS", "keyAlias")
+val keyPass = signingValue("KEY_PASSWORD", "keyPassword")
+val releaseSigned = listOf(storePath, storePass, keyAliasValue, keyPass).all { !it.isNullOrBlank() }
+
+val requireSigning = providers.gradleProperty("release.requireSigning").orNull == "true" ||
+    System.getenv("CI_RELEASE") == "true"
+
+val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
+    group = "verification"
+    description = "Fails when release signing is required (-Prelease.requireSigning=true or CI_RELEASE=true) and none is configured."
+    doLast {
+        if (requireSigning && !releaseSigned) {
+            throw GradleException(
+                "Release signing is required but not configured. Provide the four signing values " +
+                    "(KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD, or keystore.properties), " +
+                    "or drop -Prelease.requireSigning / CI_RELEASE for a debug-signed build.",
+            )
+        }
+    }
+}
+
+tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach {
+    dependsOn(verifyReleaseSigning)
+}
 
 android {
     namespace = "com.hereliesaz.barcodencrypt"
@@ -59,12 +107,6 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
     }
-
-    val storePath = signingValue("KEYSTORE_PATH", "storeFile")
-    val storePass = signingValue("KEYSTORE_PASSWORD", "storePassword")
-    val keyAliasValue = signingValue("KEY_ALIAS", "keyAlias")
-    val keyPass = signingValue("KEY_PASSWORD", "keyPassword")
-    val releaseSigned = listOf(storePath, storePass, keyAliasValue, keyPass).all { !it.isNullOrBlank() }
 
     signingConfigs {
         if (releaseSigned) {

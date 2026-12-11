@@ -61,6 +61,10 @@ class InMemoryContactBook : ContactBook {
     override suspend fun rememberPassword(pairingId: String, password: String) {
         pairingList.value = pairingList.value.map { if (it.id == pairingId) it.copy(password = password) else it }
     }
+
+    override fun forgetPasswords() {
+        pairingList.value = pairingList.value.map { if (it.password != null) it.copy(password = null) else it }
+    }
 }
 
 class InMemoryLockStore(var record: LockRecord? = null) : LockStore {
@@ -88,7 +92,24 @@ class InMemoryClipboard : Clipboard {
     var text: String? = null
         private set
 
+    /** True when the current text was put there by [copySensitive]. */
+    var sensitive: Boolean = false
+        private set
+
     override suspend fun copy(text: String) {
         this.text = text
+        sensitive = false
+    }
+
+    override suspend fun copySensitive(text: String) {
+        this.text = text
+        sensitive = true
+    }
+
+    override fun clearSensitive() {
+        if (sensitive) {
+            text = null
+            sensitive = false
+        }
     }
 }

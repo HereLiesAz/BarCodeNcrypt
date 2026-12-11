@@ -4,32 +4,42 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.hereliesaz.barcodencrypt.crypto.CryptoProvider
 import com.hereliesaz.barcodencrypt.crypto.JvmCryptoProvider
+import com.hereliesaz.barcodencrypt.crypto.StorageCorruptException
 import java.io.File
-import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
-import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 
 /**
  * The data key in a file in the app data directory, readable and writable by the owner only.
  * On a system without POSIX permissions (Windows) the file falls back to the owner-only flags
- * `java.io.File` offers, and the user's profile directory ACL does the rest.
+ * `java.io.File` offers. Those flags are NOT an access control on Windows: `setReadable` and
+ * `setWritable` do not change the ACL, so the file is protected only by the ACL the user's profile
+ * directory already has. See `docs/data/storage.md`.
  *
- * A file that exists but is the wrong size is an error, never replaced: replacing it would leave
- * every sealed column unreadable.
+ * A file that exists but is the wrong size (including empty) is [StorageCorruptException], never
+ * replaced: replacing it would leave every sealed column unreadable.
+ *
+ * Creation is safe against another process doing the same at the same moment: the new key is
+ * written and flushed to a temporary file, then published with an operation that fails when the
+ * key file already exists (a hard link, or a move that does not replace). The loser reads the
+ * winner's key and returns that, so two processes never end up with different keys.
  */
 class FileDataKeyProvider(
     private val file: File,
     private val crypto: CryptoProvider = JvmCryptoProvider(),
+    private val beforePublish: () -> Unit = {},
+    /** True when anything sealed with a data key is already stored: a new key would orphan it. */
+    private val dataExists: () -> Boolean = { false },
 ) : DataKeyProvider {
     @Synchronized
     override fun getOrCreate(): ByteArray {
-        if (file.exists()) {
-            val bytes = file.readBytes()
-            check(bytes.size == DataKeyProvider.KEY_SIZE) { "data key file is ${bytes.size} bytes, expected ${DataKeyProvider.KEY_SIZE}" }
-            return bytes
-        }
+        if (file.exists()) return readExisting()
+        if (dataExists()) throw StorageCorruptException("the data key file is missing but stored data exists")
         val dir = file.absoluteFile.parentFile
         Files.createDirectories(dir.toPath())
         restrictDirectory(dir)
@@ -37,16 +47,44 @@ class FileDataKeyProvider(
         val key = crypto.randomBytes(DataKeyProvider.KEY_SIZE)
         val tmp = createOwnerOnlyTempFile(dir)
         try {
-            tmp.toFile().writeBytes(key)
+            FileChannel.open(tmp, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING).use { channel ->
+                val buffer = ByteBuffer.wrap(key)
+                while (buffer.hasRemaining()) channel.write(buffer)
+                channel.force(true)
+            }
+            beforePublish()
             try {
-                Files.move(tmp, file.toPath(), StandardCopyOption.ATOMIC_MOVE)
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(tmp, file.toPath())
+                publishWithoutReplacing(tmp)
+            } catch (_: FileAlreadyExistsException) {
+                // Another process created the key first. Its key is the key.
+                return readExisting()
             }
         } finally {
             Files.deleteIfExists(tmp)
         }
         return key
+    }
+
+    private fun readExisting(): ByteArray {
+        val bytes = file.readBytes()
+        if (bytes.size != DataKeyProvider.KEY_SIZE) {
+            throw StorageCorruptException("data key file is ${bytes.size} bytes, expected ${DataKeyProvider.KEY_SIZE}")
+        }
+        return bytes
+    }
+
+    /** Makes [tmp] the key file only if there is none yet; throws [FileAlreadyExistsException] otherwise. */
+    private fun publishWithoutReplacing(tmp: java.nio.file.Path) {
+        try {
+            Files.createLink(file.toPath(), tmp)
+        } catch (_: UnsupportedOperationException) {
+            Files.move(tmp, file.toPath())
+        } catch (exists: FileAlreadyExistsException) {
+            throw exists
+        } catch (_: java.io.IOException) {
+            // A file system without hard links: a move that refuses to replace.
+            Files.move(tmp, file.toPath())
+        }
     }
 
     private fun createOwnerOnlyTempFile(dir: File): java.nio.file.Path = try {
@@ -106,9 +144,28 @@ fun desktopDatabaseBuilder(file: File): RoomDatabase.Builder<AppDatabase> {
 fun openDesktopDataLayer(
     dir: File = DesktopPaths.dataDir(),
     crypto: CryptoProvider = JvmCryptoProvider(),
-): DataLayer = DataLayer(
-    database = desktopDatabaseBuilder(File(dir, DesktopPaths.DATABASE_NAME)).configured(),
-    crypto = crypto,
-    dataKeyProvider = FileDataKeyProvider(File(dir, DesktopPaths.DATA_KEY_NAME), crypto),
-    blobs = FileBlobStores(dir),
-)
+): DataLayer {
+    val stored = listOf(DesktopPaths.DATABASE_NAME, DataLayer.LOCK_BLOB, DataLayer.SETTINGS_BLOB).map { File(dir, it) }
+    return DataLayer(
+        database = desktopDatabaseBuilder(File(dir, DesktopPaths.DATABASE_NAME)).configured(),
+        crypto = crypto,
+        dataKeyProvider = FileDataKeyProvider(File(dir, DesktopPaths.DATA_KEY_NAME), crypto, dataExists = { stored.any { it.exists() } }),
+        blobs = FileBlobStores(dir),
+    )
+}
+
+/**
+ * Erases everything stored in [dir]: the database, the sealed lock and settings, and the key file.
+ * The person's deliberate choice after the app reported its stored data unreadable; it cannot be
+ * undone. Close the [DataLayer] first, if there is one.
+ */
+fun wipeDesktopData(dir: File = DesktopPaths.dataDir()) {
+    dir.listFiles()?.forEach { file ->
+        val name = file.name
+        if (name.startsWith(DesktopPaths.DATABASE_NAME) || name == DesktopPaths.DATA_KEY_NAME ||
+            name == DataLayer.LOCK_BLOB || name == DataLayer.SETTINGS_BLOB || name.endsWith(".tmp")
+        ) {
+            file.delete()
+        }
+    }
+}

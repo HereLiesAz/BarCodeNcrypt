@@ -34,6 +34,9 @@ From `app/src/main/AndroidManifest.xml` and the code:
 | Contacts | Not accessed. A "contact" is a name the user types | |
 | Messages, files, app activity, location, identifiers, financial, health | Not collected | |
 | Security practices: data encrypted at rest | Describe in the free text (see below) if asked; stored values are sealed with AES-256-GCM under a Keystore-held key | `docs/data/storage.md` |
+| Plaintext metadata | Contact names, key labels and timestamps are stored unsealed on the device only; say "sensitive values encrypted", not "database encrypted" | `docs/data/storage.md` |
+| Clipboard | Decrypted text copied by the person is marked sensitive and cleared after 30 seconds (best effort) | `docs/android.md` |
+| Release signing | Release workflows must pass `-Prelease.requireSigning=true` so a debug-signed bundle cannot be produced | `docs/android.md` |
 | Independent security review | No | None has been done |
 
 Say in the free text, if there is a field for it: contacts, keys, ratchet state and opened messages

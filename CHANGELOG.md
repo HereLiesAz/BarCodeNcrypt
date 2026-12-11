@@ -7,6 +7,12 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 
+- Audit fixes: text actions are single-flight and abort if the field changes; opened messages are
+  deleted with their contact and their metadata is authenticated; a stored lock always starts locked
+  and unreadable storage gets a typed-confirmation reset; locking scrubs memory; decrypted clipboard
+  text auto-clears; the exported selection-menu entry no longer decrypts on its own; release builds
+  can require real signing (`-Prelease.requireSigning=true`).
+
 - Rebuilt from the ground up. The app is now a Kotlin Multiplatform module (`:shared`, Android and
   desktop) with a thin Android shell (`:app`). The reasons are in `tasks/audit-2026-12-11.md`.
 - Wire format version 1 (`~BCE1~`): a Double Ratchet keyed per session from the barcode and an

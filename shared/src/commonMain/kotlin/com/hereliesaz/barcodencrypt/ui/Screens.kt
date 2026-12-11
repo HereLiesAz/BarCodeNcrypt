@@ -185,6 +185,14 @@ fun ComposeScreen(m: AppModel) {
 fun ContactsScreen(m: AppModel) {
     val c = m.contacts
     Screen("Contacts") {
+        if (c.unreadableKeys > 0) {
+            val n = c.unreadableKeys
+            BasicText(
+                if (n == 1) "1 key unreadable" else "$n keys unreadable",
+                style = Type.Quiet,
+                modifier = Modifier.testTag("contacts.unreadable"),
+            )
+        }
         Field(Ids.NameField, "Name", c.newName, { c.newName = it }, "contacts.name")
         ConveyCollection(
             items = c.contacts,
@@ -285,5 +293,46 @@ fun SettingsScreen(m: AppModel) {
                 ActControl(m.sessionActs.setLock, "Set lock", "settings.lock.set")
             }
         }
+    }
+}
+
+/**
+ * What the app shows when its stored data cannot be read (damaged files, a lost key). It says so
+ * plainly and offers one way out: erase everything, behind a typed confirmation, because that
+ * cannot be taken back.
+ */
+@Composable
+fun UnreadableScreen(m: AppModel) {
+    val s = m.session
+    LaunchedEffect(Unit) { s.resetDraft = "" }
+    Screen(APP_NAME, back = false) {
+        Box(Modifier.fillMaxWidth().element(Ids.Storage)) {
+            BasicText(
+                "The stored data cannot be read. It may be damaged, or the key that protects it may be lost. " +
+                    "It cannot be recovered. You can erase everything and start again; contacts, keys and opened " +
+                    "messages on this device are lost for good.",
+                style = Type.Body,
+                modifier = Modifier.testTag("storage.unreadable"),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Field(
+            Ids.ResetField, "Type ${com.hereliesaz.barcodencrypt.state.SessionState.RESET_WORD} to confirm",
+            s.resetDraft, { s.resetDraft = it }, "storage.confirm",
+        )
+        Spacer(Modifier.height(16.dp))
+        ActControl(m.sessionActs.resetStorage, "Erase everything", "storage.reset")
+    }
+}
+
+/** After the reset: nothing is left, and the process starts afresh the next time it opens. */
+@Composable
+fun WipedScreen() {
+    Screen(APP_NAME, back = false) {
+        BasicText(
+            "Everything stored was erased. Close the app and open it again to start over.",
+            style = Type.Body,
+            modifier = Modifier.testTag("storage.wiped"),
+        )
     }
 }

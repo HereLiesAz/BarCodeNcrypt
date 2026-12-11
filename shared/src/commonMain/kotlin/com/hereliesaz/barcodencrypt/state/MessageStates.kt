@@ -168,6 +168,13 @@ class OpenState(
         return outcomeOf(result)
     }
 
+    /** Drops the pasted message, the extra password and the opened text. */
+    fun scrub() {
+        input = ""
+        extraPassword = ""
+        view = OpenView.Idle
+    }
+
     /** Puts the plaintext away. */
     fun hide(): Outcome {
         view = OpenView.Idle

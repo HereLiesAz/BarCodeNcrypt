@@ -45,7 +45,11 @@ fun TextScreen(m: AppModel) {
     if (m.session.phase != SessionState.Phase.Ready) {
         Screen(title, back = false) {
             Box(Modifier.fillMaxWidth().element(Ids.TextSource)) {
-                val notReady = if (m.session.phase == SessionState.Phase.Locked) TextResult.AppLocked else TextResult.SetupNeeded
+                val notReady = when (m.session.phase) {
+                    SessionState.Phase.Locked -> TextResult.AppLocked
+                    SessionState.Phase.Unreadable, SessionState.Phase.Wiped -> TextResult.Failed
+                    else -> TextResult.SetupNeeded
+                }
                 BasicText(TextWords.of(notReady), style = Type.Body, modifier = Modifier.testTag("text.notready"))
             }
         }

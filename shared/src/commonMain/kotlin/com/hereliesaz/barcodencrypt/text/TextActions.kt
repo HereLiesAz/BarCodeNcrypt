@@ -3,7 +3,7 @@ package com.hereliesaz.barcodencrypt.text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.hereliesaz.barcodencrypt.crypto.Envelope
+
 import com.hereliesaz.barcodencrypt.crypto.MessageLimits
 import com.hereliesaz.barcodencrypt.crypto.OpenResult
 import com.hereliesaz.barcodencrypt.crypto.Pairing
@@ -45,6 +45,16 @@ class TextActions(
 
     private var applied: Applied? = null
     private var tokenAt: IntRange? = null
+
+    /** The exact token the last [decrypt] (or [look]) found, so a write-back can prove it is the same. */
+    private var tokenText: String? = null
+
+    /** Bumped by every attach and detach; an operation that began under another number is stale. */
+    private var generation = 0
+
+    /** True while an operation is running. Buttons disable; a second tap is ignored. */
+    var busy by mutableStateOf(false)
+        private set
 
     /** What an action would work on right now (the selection, else all the text). */
     var source by mutableStateOf("")
@@ -142,23 +152,31 @@ class TextActions(
      */
     suspend fun attach(next: TextTarget, read: Boolean = true): TextResult? {
         detach()
+        val mine = generation
         target = next
         attached = true
         editable = next.editable
         prepare()
+        if (mine != generation) return null
         return if (read) look() else null
     }
 
     /** True when [candidate] is the target already attached (so its undo state is still wanted). */
     fun isAttachedTo(candidate: TextTarget): Boolean = target === candidate
 
-    /** Lets go of the target and every piece of its text held here. */
+    /**
+     * Lets go of the target and every piece of its text held here. An operation still waiting on
+     * the target or the channel finds out when it resumes and does not write or reveal anything.
+     */
     fun detach() {
+        generation++
+        busy = false
         target = null
         attached = false
         editable = false
         applied = null
         tokenAt = null
+        tokenText = null
         source = ""
         sealed = null
         revealed = null
@@ -169,27 +187,32 @@ class TextActions(
 
     /** Reads the target again and updates [source] and [mode]. Null when it could be read. */
     suspend fun look(): TextResult? {
-        val snapshot = readTarget() ?: return TextResult.Unreadable.also { result = it }
+        val op = Op(generation, target)
+        val snapshot = readTarget(op.target)
+        if (op.stale()) return null
+        if (snapshot == null) return TextResult.Unreadable.also { result = it }
         val scope = snapshot.scope()
         source = scope.text
         tokenAt = TokenFinder.find(scope)?.let { (scope.start + it.first)..(scope.start + it.last) }
+        tokenText = tokenAt?.let { snapshot.text.substring(it.first, it.last + 1) }
         mode = if (tokenAt != null) TextMode.Decrypt else TextMode.Encrypt
         return null
     }
 
     /** Seals the selection (else all the text) for the chosen contact and writes it in place. */
-    suspend fun encrypt(): TextResult {
-        readiness()?.let { return finish(it) }
-        if (recipients.isEmpty()) return finish(TextResult.NoKeys)
-        val id = recipientId ?: return finish(TextResult.NoRecipient)
-        val snapshot = readTarget() ?: return finish(TextResult.Unreadable)
+    suspend fun encrypt(): TextResult = guarded { op ->
+        readiness()?.let { return@guarded finish(it) }
+        if (recipients.isEmpty()) return@guarded finish(TextResult.NoKeys)
+        val id = recipientId ?: return@guarded finish(TextResult.NoRecipient)
+        val snapshot = readTarget(op.target) ?: return@guarded op.finish(TextResult.Unreadable)
+        if (op.stale()) return@guarded TextResult.Unreadable
         val scope = snapshot.scope()
-        if (scope.text.isBlank()) return finish(TextResult.NothingSelected)
+        if (scope.text.isBlank()) return@guarded finish(TextResult.NothingSelected)
 
         // The newest key for the contact: a session already started with an older one carries on.
-        val key = contacts.keysOf(id).lastOrNull() ?: return finish(TextResult.NoRecipient)
+        val key = contacts.keysOf(id).lastOrNull() ?: return@guarded finish(TextResult.NoRecipient)
         val typed = keyPassword.takeIf { needsKeyPassword && it.isNotEmpty() }
-        if (needsKeyPassword && typed == null) return finish(TextResult.KeyPasswordRequired(id))
+        if (needsKeyPassword && typed == null) return@guarded finish(TextResult.KeyPasswordRequired(id))
         val pairing = if (typed != null) Pairing(key.contactId, key.barcodeValue, typed) else key.toPairing()
         val limits = limits()
         val token = try {
@@ -197,8 +220,10 @@ class TextActions(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            return finish(TextResult.Failed)
+            return@guarded op.finish(TextResult.Failed)
         }
+        // The field or the app moved on while the token was being made: nothing is written.
+        if (op.stale()) return@guarded TextResult.Unreadable
         if (typed != null) {
             // Held in memory for this unlocked session only, so it is asked for once.
             contacts.rememberPassword(key.id, typed)
@@ -206,28 +231,34 @@ class TextActions(
         }
         sealed = token
         source = scope.text
-        val target = target ?: return finish(TextResult.Unreadable)
-        if (!target.editable || !target.replace(scope.start, scope.end, token)) {
-            return finish(TextResult.NotEditable(token))
-        }
+        val written = op.target
+        if (written == null || !written.editable) return@guarded op.finish(TextResult.NotEditable(token))
+        val replaced = written.replace(scope.start, scope.end, token)
+        if (op.stale()) return@guarded TextResult.Unreadable
+        if (!replaced) return@guarded finish(TextResult.NotEditable(token))
         applied = Applied(scope.start, scope.start + token.length, token, scope.text)
         revealed = null
-        return finish(TextResult.Encrypted(token))
+        finish(TextResult.Encrypted(token))
     }
 
     /** Opens the token found in the selection (else in all the text). Plaintext stays here, not in the target. */
-    suspend fun decrypt(): TextResult {
-        readiness()?.let { return finish(it) }
-        val snapshot = readTarget() ?: return finish(TextResult.Unreadable)
+    suspend fun decrypt(): TextResult = guarded { op ->
+        readiness()?.let { return@guarded finish(it) }
+        val snapshot = readTarget(op.target) ?: return@guarded op.finish(TextResult.Unreadable)
+        if (op.stale()) return@guarded TextResult.Unreadable
         val scope = snapshot.scope()
-        if (scope.text.isBlank()) return finish(TextResult.NothingSelected)
+        if (scope.text.isBlank()) return@guarded finish(TextResult.NothingSelected)
         val range = TokenFinder.find(scope)
         tokenAt = range?.let { (scope.start + it.first)..(scope.start + it.last) }
-        if (range == null) return finish(TextResult.Unopened(OpenResult.NotAMessage, 0))
+        if (range == null) {
+            tokenText = null
+            return@guarded finish(TextResult.Unopened(OpenResult.NotAMessage, 0))
+        }
         val token = scope.text.substring(range.first, range.last + 1)
+        tokenText = token
 
         val keys = contacts.pairings
-        if (keys.isEmpty()) return finish(TextResult.NoKeys)
+        if (keys.isEmpty()) return@guarded finish(TextResult.NoKeys)
         val extra = keyPassword.ifEmpty { null }
         val candidates = keys.map { stored ->
             if (extra != null) Pairing(stored.contactId, stored.barcodeValue, extra) else stored.toPairing()
@@ -237,9 +268,11 @@ class TextActions(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            return finish(TextResult.Failed)
+            return@guarded op.finish(TextResult.Failed)
         }
-        return when (opened) {
+        // Detached, or locked, while the message was being opened: the plaintext is dropped here.
+        if (op.stale() || session.phase != SessionState.Phase.Ready) return@guarded TextResult.Unreadable
+        when (opened) {
             is OpenResult.Opened -> {
                 val shown = TextResult.Opened(
                     from = contacts.contact(opened.contactId)?.name.orEmpty(),
@@ -259,33 +292,44 @@ class TextActions(
         }
     }
 
-    /** Writes the opened message over its token in the target. Only on the person's say. */
-    suspend fun replaceWithPlain(): TextResult {
-        val shown = revealed ?: return finish(TextResult.NothingSelected)
-        val range = tokenAt ?: return finish(TextResult.NothingSelected)
-        val target = target ?: return finish(TextResult.Unreadable)
-        val snapshot = readTarget() ?: return finish(TextResult.Unreadable)
-        if (!target.editable) return finish(TextResult.NotEditable(null))
+    /**
+     * Writes the opened message over its token in the target. Only on the person's say, and only
+     * when the very token that was opened (every character of it, not just its start) is still
+     * where it was.
+     */
+    suspend fun replaceWithPlain(): TextResult = guarded { op ->
+        val shown = revealed ?: return@guarded finish(TextResult.NothingSelected)
+        val range = tokenAt ?: return@guarded finish(TextResult.NothingSelected)
+        val opened = tokenText ?: return@guarded finish(TextResult.NothingSelected)
+        val written = op.target ?: return@guarded finish(TextResult.Unreadable)
+        val snapshot = readTarget(written) ?: return@guarded op.finish(TextResult.Unreadable)
+        if (op.stale()) return@guarded TextResult.Unreadable
+        if (!written.editable) return@guarded finish(TextResult.NotEditable(null))
         val end = range.last + 1
-        if (end > snapshot.text.length || !snapshot.text.regionMatchesToken(range)) return finish(TextResult.CannotRestore)
-        val original = snapshot.text.substring(range.first, end)
-        if (!target.replace(range.first, end, shown.text)) return finish(TextResult.NotEditable(null))
-        applied = Applied(range.first, range.first + shown.text.length, shown.text, original)
-        return finish(TextResult.Replaced)
+        if (range.first < 0 || end > snapshot.text.length || snapshot.text.substring(range.first, end) != opened) {
+            return@guarded finish(TextResult.CannotRestore)
+        }
+        val replaced = written.replace(range.first, end, shown.text)
+        if (op.stale()) return@guarded TextResult.Unreadable
+        if (!replaced) return@guarded finish(TextResult.NotEditable(null))
+        applied = Applied(range.first, range.first + shown.text.length, shown.text, opened)
+        finish(TextResult.Replaced)
     }
 
     /** Puts back what the last replacement covered, if the text there is still what was written. */
-    suspend fun undo(): TextResult {
-        val last = applied ?: return finish(TextResult.CannotRestore)
-        val target = target ?: return finish(TextResult.Unreadable)
-        val snapshot = readTarget() ?: return finish(TextResult.Unreadable)
+    suspend fun undo(): TextResult = guarded { op ->
+        val last = applied ?: return@guarded finish(TextResult.CannotRestore)
+        val written = op.target ?: return@guarded finish(TextResult.Unreadable)
+        val snapshot = readTarget(written) ?: return@guarded op.finish(TextResult.Unreadable)
+        if (op.stale()) return@guarded TextResult.Unreadable
         val stillThere = last.end <= snapshot.text.length && snapshot.text.substring(last.start, last.end) == last.placed
-        if (!stillThere || !target.editable || !target.replace(last.start, last.end, last.original)) {
-            return finish(TextResult.CannotRestore)
-        }
+        if (!stillThere || !written.editable) return@guarded finish(TextResult.CannotRestore)
+        val replaced = written.replace(last.start, last.end, last.original)
+        if (op.stale()) return@guarded TextResult.Unreadable
+        if (!replaced) return@guarded finish(TextResult.CannotRestore)
         applied = null
         sealed = null
-        return finish(TextResult.Restored)
+        finish(TextResult.Restored)
     }
 
     /** Copies the last sealed token. */
@@ -298,7 +342,7 @@ class TextActions(
     /** Copies the opened message. */
     suspend fun copyRevealed(): TextResult {
         val shown = revealed ?: return finish(TextResult.NothingSelected)
-        clipboard.copy(shown.text)
+        clipboard.copySensitive(shown.text)
         return finish(TextResult.Copied)
     }
 
@@ -308,8 +352,26 @@ class TextActions(
         if (result is TextResult.Opened) result = null
     }
 
-    private fun String.regionMatchesToken(range: IntRange): Boolean =
-        range.first >= 0 && range.last < length && startsWith(Envelope.PREFIX, range.first)
+    /** What an operation started with: the generation and target it must still be working for. */
+    private inner class Op(val generation: Int, val target: TextTarget?) {
+        /** True when the target was detached or replaced since this operation began. */
+        fun stale(): Boolean = generation != this@TextActions.generation || target !== this@TextActions.target
+
+        /** Records [r] as the outcome, unless the world moved on (then it is not this screen's to say). */
+        fun finish(r: TextResult): TextResult = if (stale()) r else this@TextActions.finish(r)
+    }
+
+    /** One operation at a time; a tap while another is running is ignored (and the UI shows busy). */
+    private suspend fun guarded(block: suspend (Op) -> TextResult): TextResult {
+        if (busy) return TextResult.Busy
+        busy = true
+        val op = Op(generation, target)
+        try {
+            return block(op)
+        } finally {
+            if (op.generation == generation) busy = false
+        }
+    }
 
     private fun finish(r: TextResult): TextResult {
         result = r
@@ -321,12 +383,13 @@ class TextActions(
         SessionState.Phase.Ready -> null
         SessionState.Phase.Locked -> TextResult.AppLocked
         SessionState.Phase.Onboarding, SessionState.Phase.Loading -> TextResult.SetupNeeded
+        SessionState.Phase.Unreadable, SessionState.Phase.Wiped -> TextResult.Failed
     }
 
-    private suspend fun readTarget(): TextSnapshot? {
-        val target = target ?: return null
+    private suspend fun readTarget(from: TextTarget?): TextSnapshot? {
+        val source = from ?: return null
         return try {
-            target.read()
+            source.read()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {

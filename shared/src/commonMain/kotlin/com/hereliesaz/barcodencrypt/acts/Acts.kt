@@ -22,6 +22,8 @@ object Ids {
     val ConfirmField = ElementId("lock.confirm")
     val CurrentField = ElementId("lock.current")
     val Vault = ElementId("vault")
+    val Storage = ElementId("storage.unreadable")
+    val ResetField = ElementId("storage.confirm")
     val SettingsLock = ElementId("settings.lock")
     val SettingsTtl = ElementId("settings.ttl")
     val SettingsOpens = ElementId("settings.opens")
@@ -156,6 +158,18 @@ class SessionActs(private val s: SessionState) {
         id = "settings.lock.now", subject = SubjectId("session"), property = "locked", target = Ids.SettingsLock,
         emphasis = ActEmphasis.Tertiary,
         perform = { s.lockNow() },
+    )
+
+    /**
+     * Erases everything stored. There is no inverse (the data is gone), so this is the one Act that
+     * is irreversible (an alter that declares no inverse), and it is gated on the person typing the
+     * confirmation word. Not a dialog.
+     */
+    val resetStorage: Act = Act.alter(
+        id = "storage.reset", subject = SubjectId("storage"), property = "contents", target = Ids.Storage,
+        requires = listOf(Gate("storage.confirmed", Ids.ResetField) { s.resetConfirmed }),
+        emphasis = ActEmphasis.Supporting,
+        perform = { s.resetStorage() },
     )
 
     fun ttl(choice: TtlChoice): Act = Act.alter(

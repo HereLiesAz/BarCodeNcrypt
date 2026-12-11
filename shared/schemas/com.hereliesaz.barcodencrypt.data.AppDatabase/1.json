@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "8667597258909a75c0d023ec5ac036e6",
+    "identityHash": "6be11ed7f5e03493b899722324df41e7",
     "entities": [
       {
         "tableName": "contacts",
@@ -175,7 +175,7 @@
       },
       {
         "tableName": "opened_messages",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`messageId` TEXT NOT NULL, `sealedPlaintext` BLOB NOT NULL, `opens` INTEGER NOT NULL, `openCountMax` INTEGER, `expiresAt` INTEGER, `contactId` TEXT NOT NULL, `proof` BLOB NOT NULL, PRIMARY KEY(`messageId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`messageId` TEXT NOT NULL, `sealedPlaintext` BLOB NOT NULL, `openCountMax` INTEGER, `expiresAt` INTEGER, `contactId` TEXT NOT NULL, `proof` BLOB NOT NULL, PRIMARY KEY(`messageId`), FOREIGN KEY(`contactId`) REFERENCES `contacts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "messageId",
@@ -187,12 +187,6 @@
             "fieldPath": "sealedPlaintext",
             "columnName": "sealedPlaintext",
             "affinity": "BLOB",
-            "notNull": true
-          },
-          {
-            "fieldPath": "opens",
-            "columnName": "opens",
-            "affinity": "INTEGER",
             "notNull": true
           },
           {
@@ -233,13 +227,35 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_opened_messages_expiresAt` ON `${TABLE_NAME}` (`expiresAt`)"
+          },
+          {
+            "name": "index_opened_messages_contactId",
+            "unique": false,
+            "columnNames": [
+              "contactId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_opened_messages_contactId` ON `${TABLE_NAME}` (`contactId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "contacts",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "contactId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
           }
         ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8667597258909a75c0d023ec5ac036e6')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6be11ed7f5e03493b899722324df41e7')"
     ]
   }
 }

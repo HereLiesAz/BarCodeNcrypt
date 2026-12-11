@@ -57,6 +57,9 @@ sealed interface TextResult {
     /** The text was changed by someone else since, so it is not put back. */
     data object CannotRestore : TextResult
 
+    /** Another operation is still running; this tap was ignored. */
+    data object Busy : TextResult
+
     /** The device could not read or write its own stored state. */
     data object Failed : TextResult
 }
@@ -88,6 +91,7 @@ object TextWords {
         TextResult.Unreadable -> "The text could not be read"
         TextResult.CannotRestore -> "The text has changed, so it was left alone"
         TextResult.Failed -> "Stored keys could not be read"
+        TextResult.Busy -> "Working"
     }
 
     /** How an Act reports the result: the coarse refusal, or done. */
@@ -105,5 +109,6 @@ object TextWords {
         TextResult.NoKeys, TextResult.NoRecipient, TextResult.NothingSelected -> Outcome.Failed(Refusal.Invalid)
         TextResult.CannotRestore -> Outcome.Failed(Refusal.Conflicted)
         TextResult.Unreadable, TextResult.Failed -> Outcome.Failed(Refusal.Interrupted)
+        TextResult.Busy -> Outcome.Failed(Refusal.Conflicted)
     }
 }

@@ -97,13 +97,17 @@ class SealedLockStore(private val blob: BlobStore, private val sealer: FieldSeal
 
 /**
  * Settings, sealed with the data key. They are not secret, but sealing them means the file cannot
- * be edited (for instance to flip `onboarded`) without the key. An unreadable or unknown value
- * falls back to its default, because nothing here protects anything.
+ * be edited (for instance to flip `onboarded`) without the key.
+ *
+ * A missing file is the defaults (first run). A file that exists but cannot be opened is reported
+ * as [StorageCorruptException], never read as defaults: defaults say "not set up", which would
+ * walk straight past a lock that is stored next to them. An unknown value inside a file that did
+ * open falls back to its default.
  */
 class SealedSettingsStore(private val blob: BlobStore, private val sealer: FieldSealer) : AppSettingsStore {
     override suspend fun load(): AppSettings {
         val sealed = blob.read() ?: return AppSettings()
-        val plain = sealer.open(sealed, AAD) ?: return AppSettings()
+        val plain = sealer.open(sealed, AAD) ?: throw StorageCorruptException("stored settings failed authentication")
         return decode(plain.decodeToString())
     }
 

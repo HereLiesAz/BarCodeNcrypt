@@ -20,6 +20,7 @@ import com.hereliesaz.barcodencrypt.BarcodeApplication
 import com.hereliesaz.barcodencrypt.MainActivity
 import com.hereliesaz.barcodencrypt.R
 import com.hereliesaz.barcodencrypt.state.SessionState
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,10 +46,16 @@ import kotlinx.coroutines.launch
  */
 class BarcodeInputMethodService : InputMethodService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val text get() = (application as BarcodeApplication).container.model.text
+    private val model get() = (application as BarcodeApplication).container.model
+
+    // The keyboard's own holder: it detaches only its own field, never another entry point's target.
+    private val text: TextActions by lazy { model.newTextActions() }
 
     private var verdict: ImeFieldPolicy.Verdict = ImeFieldPolicy.Verdict.Refused(ImeFieldPolicy.Reason.NoTextField)
     private var target: InputConnectionTarget? = null
+
+    // True from a button press until its result is shown: the buttons are off, a second tap is ignored.
+    private var working = false
 
     private lateinit var contactButton: Button
     private lateinit var encryptButton: Button
@@ -115,14 +122,24 @@ class BarcodeInputMethodService : InputMethodService() {
         super.onStartInputView(info, restarting)
         verdict = ImeFieldPolicy.assess(info.inputType, info.imeOptions)
         val allowed = verdict as? ImeFieldPolicy.Verdict.Allowed
-        target = allowed?.let { InputConnectionTarget({ currentInputConnection }, editable = true) }
-        // A new field is a new target: whatever was opened or written for the last one is dropped.
-        text.detach()
+        // A restart of input in the same field keeps what was opened or written for it; a new field
+        // is a new target, and whatever was opened or written for the last one is dropped.
+        val sameField = restarting && target != null && allowed != null
+        if (!sameField) {
+            target = allowed?.let { InputConnectionTarget({ currentInputConnection }, editable = true) }
+            text.detach()
+        }
         refresh()
         // Loading the stored state reads no field: it tells the panel whether the app is locked.
         scope.launch {
-            text.prepare()
-            refresh()
+            try {
+                text.prepare()
+                refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                refresh(TextResult.Failed)
+            }
         }
     }
 
@@ -139,16 +156,27 @@ class BarcodeInputMethodService : InputMethodService() {
     override fun onDestroy() {
         scope.cancel()
         if (::plainView.isInitialized) plainView.text = ""
-        text.detach()
+        model.release(text)
         super.onDestroy()
     }
 
     /** Runs one operation on the field, then shows what came of it. */
     private fun run(operation: suspend () -> TextResult) {
         val mine = target ?: return
+        if (working) return
         scope.launch {
-            if (!text.isAttachedTo(mine)) text.attach(mine, read = false)
-            val result = operation()
+            working = true
+            refresh()
+            val result = try {
+                if (!text.isAttachedTo(mine)) text.attach(mine, read = false)
+                operation()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                TextResult.Failed
+            } finally {
+                working = false
+            }
             refresh(result)
         }
     }
@@ -183,12 +211,13 @@ class BarcodeInputMethodService : InputMethodService() {
         contactButton.contentDescription = getString(R.string.ime_contact_description)
 
         val usable = refused == null
-        encryptButton.isEnabled = usable
-        decryptButton.isEnabled = usable
+        encryptButton.isEnabled = usable && !working && !text.busy
+        decryptButton.isEnabled = usable && !working && !text.busy
         contactButton.isEnabled = usable && text.recipients.size > 1
         undoButton.visibility = if (text.canRestore) View.VISIBLE else View.GONE
 
-        val shown = text.revealed
+        // A locked app shows no plaintext, whatever a holder may still be carrying.
+        val shown = text.revealed.takeIf { session.phase == SessionState.Phase.Ready }
         plainView.visibility = if (shown != null) View.VISIBLE else View.GONE
         plainView.text = shown?.text.orEmpty()
         copyButton.visibility = if (shown != null) View.VISIBLE else View.GONE

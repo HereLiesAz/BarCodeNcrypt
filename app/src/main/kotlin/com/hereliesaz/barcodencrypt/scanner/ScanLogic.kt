@@ -56,8 +56,10 @@ object ScanPlan {
  * Decides when a stream of per-frame reads becomes one result.
  *
  * A value must be read [required] times in a row, each within [maxGapMs] of the last, so one noisy
- * frame is not taken for a barcode. Once a value is accepted nothing else ever is: the scan has a
- * single result, however many frames the camera still delivers before it is torn down.
+ * frame is not taken for a barcode. "In a row" is strict: a frame with no code (or one that is not
+ * an acceptable value), or a different value, ends the streak, and counting starts again from
+ * the next read. Once a value is accepted nothing else ever is: the scan has a single result,
+ * however many frames the camera still delivers before it is torn down.
  */
 class ScanDebounce(private val required: Int = 2, private val maxGapMs: Long = 1_000L) {
     init {
@@ -73,7 +75,12 @@ class ScanDebounce(private val required: Int = 2, private val maxGapMs: Long = 1
     /** The accepted value on the read that completes it, otherwise null. */
     @Synchronized
     fun offer(value: String?, nowMs: Long): String? {
-        if (finished || !ScanPlan.acceptable(value)) return null
+        if (finished) return null
+        if (!ScanPlan.acceptable(value)) {
+            candidate = null
+            streak = 0
+            return null
+        }
         val same = value == candidate && nowMs - lastAtMs <= maxGapMs
         streak = if (same) streak + 1 else 1
         candidate = value
