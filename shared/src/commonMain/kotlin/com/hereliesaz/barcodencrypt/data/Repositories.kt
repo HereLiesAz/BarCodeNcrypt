@@ -26,6 +26,11 @@ class RevealedBarcode(val info: BarcodeInfo, val value: String) {
     override fun toString(): String = "RevealedBarcode(${info.id})"
 }
 
+/** A barcode and its value, or a null [value] when the stored value cannot be read. */
+class BarcodeSnapshot(val info: BarcodeInfo, val value: String?) {
+    override fun toString(): String = "BarcodeSnapshot(${info.id})"
+}
+
 class ContactRepository(private val dao: ContactDao, private val crypto: CryptoProvider) {
     /** Creates a contact. [id] is the local handle SecureChannel uses; it never leaves the device. */
     suspend fun create(name: String, id: String = crypto.randomBytes(16).toHex()): Contact {
@@ -130,6 +135,21 @@ class BarcodeRepository(
         }
     }
 
+    /**
+     * Every barcode held for a contact with its value, or a null value for a row that cannot be
+     * opened. Nothing throws: this is what deleting a contact needs, and a damaged row must not
+     * stop the delete.
+     */
+    suspend fun snapshotFor(contactId: String): List<BarcodeSnapshot> =
+        dao.forContact(contactId).map { row ->
+            BarcodeSnapshot(row.toInfo(), sealer.open(row.sealedValue, valueAad(row.contactId))?.decodeToString())
+        }
+
+    /** How many stored barcodes cannot be opened, re-emitted on each change. */
+    fun observeUnreadableCount(): Flow<Int> = dao.observeAll().map { rows ->
+        rows.count { row -> sealer.open(row.sealedValue, valueAad(row.contactId)) == null }
+    }
+
     private fun BarcodeEntity.toInfo() = BarcodeInfo(id, contactId, label, keyType, createdAt)
     private fun valueAad(contactId: String) = aad("barcode", contactId)
 }
@@ -153,7 +173,16 @@ class RoomSessionStore(private val dao: SessionDao, private val sealer: FieldSea
     private fun stateAad(contactId: String, sessionId: ByteArray) = aad("session", contactId, sessionId.toHex())
 }
 
-/** [OpenedMessageStore] over Room, with expiry purging. Plaintext is sealed. */
+/**
+ * [OpenedMessageStore] over Room, with expiry purging. Plaintext is sealed.
+ *
+ * Everything that decides what a re-open may do is authenticated: the open counter is sealed
+ * inside the payload (`opens(4) || plaintext`), and `openCountMax`, `expiresAt`, `contactId` and
+ * `proof` are bound as associated data. Editing a column (setting the expiry to NULL, raising the
+ * limit, pointing the row at another contact) makes the row fail authentication, which is reported
+ * as [StorageCorruptException]. Putting back an older complete copy of a row is not detectable
+ * without a counter outside the database; that is the limit of what file access allows.
+ */
 class RoomOpenedMessageStore(
     private val dao: OpenedMessageDao,
     private val sealer: FieldSealer,
@@ -162,15 +191,20 @@ class RoomOpenedMessageStore(
     override suspend fun get(messageId: ByteArray): OpenedMessage? {
         val id = messageId.toHex()
         val row = dao.get(id) ?: return null
-        val plain = sealer.open(row.sealedPlaintext, plaintextAad(id))
+        val payload = sealer.open(row.sealedPlaintext, plaintextAad(id, row.openCountMax, row.expiresAt, row.contactId, row.proof))
             ?: throw StorageCorruptException("stored opened message failed authentication")
-        return OpenedMessage(plain, row.opens, row.openCountMax, row.expiresAt, row.contactId, row.proof)
+        if (payload.size < OPENS_BYTES) throw StorageCorruptException("stored opened message is malformed")
+        val opens = ((payload[0].toInt() and 0xFF) shl 24) or ((payload[1].toInt() and 0xFF) shl 16) or
+            ((payload[2].toInt() and 0xFF) shl 8) or (payload[3].toInt() and 0xFF)
+        return OpenedMessage(payload.copyOfRange(OPENS_BYTES, payload.size), opens, row.openCountMax, row.expiresAt, row.contactId, row.proof)
     }
 
     override suspend fun put(messageId: ByteArray, message: OpenedMessage) {
         val id = messageId.toHex()
-        val sealed = sealer.seal(message.plaintext, plaintextAad(id))
-        dao.put(OpenedMessageEntity(id, sealed, message.opens, message.openCountMax, message.expiresAtMs, message.contactId, message.proof))
+        val n = message.opens
+        val payload = byteArrayOf((n ushr 24).toByte(), (n ushr 16).toByte(), (n ushr 8).toByte(), n.toByte()) + message.plaintext
+        val aad = plaintextAad(id, message.openCountMax, message.expiresAtMs, message.contactId, message.proof)
+        dao.put(OpenedMessageEntity(id, sealer.seal(payload, aad), message.openCountMax, message.expiresAtMs, message.contactId, message.proof))
     }
 
     override suspend fun delete(messageId: ByteArray) {
@@ -184,5 +218,10 @@ class RoomOpenedMessageStore(
     /** As [purgeExpired] at the current time, returning how many entries were removed. */
     suspend fun purgeExpiredCount(nowMs: Long = crypto.nowMillis()): Int = dao.purgeExpired(nowMs)
 
-    private fun plaintextAad(id: String) = aad("opened", id)
+    private fun plaintextAad(id: String, openCountMax: Int?, expiresAt: Long?, contactId: String, proof: ByteArray) =
+        aad("opened", id, openCountMax?.toString() ?: "-", expiresAt?.toString() ?: "-", contactId, proof.toHex())
+
+    private companion object {
+        const val OPENS_BYTES = 4
+    }
 }

@@ -18,7 +18,7 @@ class DataLayer(
     val barcodes = BarcodeRepository(database.barcodes(), sealer, crypto)
 
     /** Contacts and keys, for `AppModel`. Key passwords are held in memory only. */
-    val contactBook = RoomContactBook(contacts, barcodes)
+    val contactBook = RoomContactBook(contacts, barcodes, RoomTransactions(database))
 
     /** The local lock's salted hash, sealed. */
     val lockStore = SealedLockStore(blobs.open(LOCK_BLOB), sealer)

@@ -25,6 +25,10 @@ class ContactsState(
     var pairings by mutableStateOf(emptyList<StoredPairing>())
         private set
 
+    /** How many stored keys cannot be read and so are not listed. */
+    var unreadableKeys by mutableStateOf(0)
+        private set
+
     var newName by mutableStateOf("")
     var renameDraft by mutableStateOf("")
 
@@ -38,6 +42,7 @@ class ContactsState(
     init {
         scope.launch { book.contacts().collect { contacts = it } }
         scope.launch { book.pairings().collect { pairings = it } }
+        scope.launch { book.unreadableKeys().collect { unreadableKeys = it } }
     }
 
     fun contact(id: String): Contact? = contacts.firstOrNull { it.id == id }
@@ -52,6 +57,18 @@ class ContactsState(
 
     val hasDraftBarcode: Boolean get() = draftBarcode.isNotEmpty()
     val draftBarcodeLength: Int get() = draftBarcode.length
+
+    /**
+     * Drops what must not outlive an unlocked session: the undo snapshots of deleted contacts and
+     * keys (they hold barcode values and passwords), the key drafts, and the passwords on the keys
+     * held here. A deleted contact or key can no longer be restored after this.
+     */
+    fun scrub() {
+        removedContacts.clear()
+        removedPairings.clear()
+        clearDraft()
+        pairings = pairings.map { if (it.password != null) it.copy(password = null) else it }
+    }
 
     fun clearDraft() {
         draftBarcode = ""

@@ -63,13 +63,33 @@ class SessionEntity(
     val updatedAt: Long,
 )
 
-/** A message that was opened once and is kept, sealed, until it expires or runs out of opens. */
-@Entity(tableName = "opened_messages", indices = [Index("expiresAt")])
+/**
+ * A message that was opened once and is kept, sealed, until it expires or runs out of opens.
+ *
+ * The contact is a foreign key with cascade: deleting a contact deletes the decrypted messages
+ * that were opened for it, so no plaintext outlives the contact it belongs to.
+ *
+ * The open counter is not a column: it lives inside [sealedPlaintext], and the other fields are
+ * bound to it as associated data, so editing any column of a row makes it unreadable (see
+ * `RoomOpenedMessageStore`).
+ */
+@Entity(
+    tableName = "opened_messages",
+    foreignKeys = [
+        ForeignKey(
+            entity = ContactEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["contactId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("expiresAt"), Index("contactId")],
+)
 class OpenedMessageEntity(
     /** Hex of the message id. */
     @PrimaryKey val messageId: String,
+    /** `opens(4) || plaintext`, sealed with the other columns as associated data. */
     @ColumnInfo(typeAffinity = ColumnInfo.BLOB) val sealedPlaintext: ByteArray,
-    val opens: Int,
     val openCountMax: Int?,
     val expiresAt: Long?,
     /** The local contact handle the message was opened for. */

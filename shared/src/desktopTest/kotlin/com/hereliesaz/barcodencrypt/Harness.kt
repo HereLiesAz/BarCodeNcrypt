@@ -9,6 +9,7 @@ import com.hereliesaz.barcodencrypt.ports.InMemoryClipboard
 import com.hereliesaz.barcodencrypt.ports.InMemoryContactBook
 import com.hereliesaz.barcodencrypt.ports.InMemoryLockStore
 import com.hereliesaz.barcodencrypt.ports.InMemorySettingsStore
+import com.hereliesaz.barcodencrypt.ports.StorageReset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
@@ -17,6 +18,8 @@ class Harness(
     scope: CoroutineScope,
     val crypto: TestCrypto = TestCrypto(),
     val scanner: BarcodeScanner = ScriptedScanner(),
+    reset: StorageReset = StorageReset { },
+    startupFault: Boolean = false,
 ) {
     val device = Device(crypto)
     val book = InMemoryContactBook()
@@ -33,6 +36,8 @@ class Harness(
         scanner = scanner,
         clipboard = clipboard,
         cpu = Dispatchers.Unconfined,
+        reset = reset,
+        startupFault = startupFault,
     )
 
     val scripted: ScriptedScanner get() = scanner as ScriptedScanner

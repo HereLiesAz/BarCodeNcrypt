@@ -21,6 +21,8 @@ import com.hereliesaz.barcodencrypt.ui.OnboardingScreen
 import com.hereliesaz.barcodencrypt.ui.OpenScreen
 import com.hereliesaz.barcodencrypt.ui.SettingsScreen
 import com.hereliesaz.barcodencrypt.ui.UnlockScreen
+import com.hereliesaz.barcodencrypt.ui.UnreadableScreen
+import com.hereliesaz.barcodencrypt.ui.WipedScreen
 import com.hereliesaz.conveyance.Place
 import com.hereliesaz.conveyance.compose.ConveyanceHost
 import com.hereliesaz.conveyance.compose.ElementRegistry
@@ -41,13 +43,16 @@ fun App(
     registry: ElementRegistry? = null,
     start: Place = Locations.Home,
 ) {
-    LaunchedEffect(model) { model.session.load() }
+    // Only the first composition loads: a rotation must not put a lock back on (or take one off).
+    LaunchedEffect(model) { if (model.session.phase == SessionState.Phase.Loading) model.session.load() }
     val reduced = reducedMotion ?: if (model.session.settings.reduceMotion) true else null
     val words = remember { AppWords() }
     ConveyanceHost(reducedMotion = reduced, registry = registry, words = words) {
         Box(Modifier.fillMaxSize().background(Ink.Black)) {
             when (model.session.phase) {
                 SessionState.Phase.Loading -> Unit
+                SessionState.Phase.Unreadable -> UnreadableScreen(model)
+                SessionState.Phase.Wiped -> WipedScreen()
                 SessionState.Phase.Onboarding -> OnboardingScreen(model)
                 SessionState.Phase.Locked -> UnlockScreen(model)
                 SessionState.Phase.Ready -> Places(start) { place -> PlaceContent(model, place) }
@@ -91,6 +96,8 @@ fun TextApp(
             when (model.session.phase) {
                 SessionState.Phase.Loading -> Unit
                 SessionState.Phase.Locked -> UnlockScreen(model)
+                SessionState.Phase.Unreadable -> UnreadableScreen(model)
+                SessionState.Phase.Wiped -> WipedScreen()
                 SessionState.Phase.Onboarding, SessionState.Phase.Ready -> TextScreen(model)
             }
         }

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import com.hereliesaz.barcodencrypt.crypto.LockRecord
 import com.hereliesaz.barcodencrypt.crypto.Pairing
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /*
  * The small interfaces the UI layer depends on. The data layer (phase 4) and each platform
@@ -33,12 +34,18 @@ data class StoredPairing(
     override fun toString(): String = "StoredPairing(id=$id, contactId=$contactId)"
 }
 
-/** What deleting a contact took with it, so deleting can be undone. */
-data class RemovedContact(val contact: Contact, val pairings: List<StoredPairing>)
+/**
+ * What deleting a contact took with it, so deleting can be undone. [unrestorable] counts keys that
+ * could not be read when the contact was deleted: they are gone and an undo cannot bring them back.
+ */
+data class RemovedContact(val contact: Contact, val pairings: List<StoredPairing>, val unrestorable: Int = 0)
 
 interface ContactBook {
     fun contacts(): Flow<List<Contact>>
     fun pairings(): Flow<List<StoredPairing>>
+
+    /** How many stored keys cannot be read (and so are missing from [pairings]). */
+    fun unreadableKeys(): Flow<Int> = flowOf(0)
 
     suspend fun addContact(name: String): Contact
     suspend fun renameContact(id: String, name: String)
@@ -61,6 +68,15 @@ interface ContactBook {
     /** Drops every password held in memory. Called when the app locks. */
     fun forgetPasswords() {
     }
+}
+
+/**
+ * Erases everything the app stored (database, sealed files, key). It cannot be undone, and it is
+ * only ever offered when the stored data was found unreadable and the person typed the
+ * confirmation. After it the process must start afresh; a platform may end the process itself.
+ */
+fun interface StorageReset {
+    suspend fun wipe()
 }
 
 /** Where the local lock's salted hash lives. */

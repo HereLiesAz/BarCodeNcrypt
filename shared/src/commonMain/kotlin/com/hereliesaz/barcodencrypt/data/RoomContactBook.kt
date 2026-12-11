@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import com.hereliesaz.barcodencrypt.ports.Contact as PortContact
 
 /**
@@ -19,6 +20,11 @@ import com.hereliesaz.barcodencrypt.ports.Contact as PortContact
  *
  * Ids: a contact keeps its own id; a pairing's id is its barcode row id as text.
  *
+ * Deleting and restoring a contact each run in one transaction, so a crash or an error half way
+ * leaves either all of it done or none. Deleting never needs to read a key: a key that cannot be
+ * opened is deleted with the rest and counted in [RemovedContact.unrestorable], because an undo
+ * cannot bring back a value nobody can read.
+ *
  * Undo: [removeContact] and [removePairing] remember the rows they deleted (their creation times
  * and key types) in memory, so a restore puts back the same ids in the same order. A contact's
  * ratchet sessions are not restorable; they start afresh on the next message.
@@ -26,6 +32,7 @@ import com.hereliesaz.barcodencrypt.ports.Contact as PortContact
 class RoomContactBook(
     private val contacts: ContactRepository,
     private val barcodes: BarcodeRepository,
+    private val tx: Transactions = Transactions.None,
 ) : ContactBook {
     private val passwords = MutableStateFlow<Map<String, String>>(emptyMap())
 
@@ -38,6 +45,8 @@ class RoomContactBook(
     override fun pairings(): Flow<List<StoredPairing>> =
         combine(barcodes.observeAllRevealed(), passwords) { rows, held -> rows.map { it.toPairing(held) } }
 
+    override fun unreadableKeys(): Flow<Int> = barcodes.observeUnreadableCount()
+
     override suspend fun addContact(name: String): PortContact {
         val created = contacts.create(name)
         return PortContact(created.id, created.name)
@@ -48,31 +57,36 @@ class RoomContactBook(
     }
 
     override suspend fun removeContact(id: String): RemovedContact? {
-        val row = contacts.get(id) ?: return null
         val held = passwords.value
-        val owned = barcodes.forContact(id).mapNotNull { info ->
-            val value = barcodes.reveal(info.id) ?: return@mapNotNull null
-            removedBarcodes[info.id.toString()] = info
-            RevealedBarcode(info, value).toPairing(held)
-        }
+        val taken = tx.inTransaction {
+            val row = contacts.get(id) ?: return@inTransaction null
+            val snapshots = barcodes.snapshotFor(id)
+            contacts.delete(id)
+            row to snapshots
+        } ?: return null
+        val (row, snapshots) = taken
+        val owned = snapshots.mapNotNull { s -> s.value?.let { RevealedBarcode(s.info, it).toPairing(held) } }
+        snapshots.forEach { removedBarcodes[it.info.id.toString()] = it.info }
         removedContacts[id] = row
-        contacts.delete(id)
-        passwords.value = held - owned.map { it.id }.toSet()
-        return RemovedContact(PortContact(row.id, row.name), owned)
+        val gone = owned.map { it.id }.toSet()
+        passwords.update { it - gone }
+        return RemovedContact(PortContact(row.id, row.name), owned, unrestorable = snapshots.count { it.value == null })
     }
 
     override suspend fun restoreContact(removed: RemovedContact) {
         val id = removed.contact.id
         val row = removedContacts.remove(id) ?: Contact(id, removed.contact.name, 0L)
-        contacts.restore(row)
-        removed.pairings.forEach { restorePairing(it) }
+        tx.inTransaction {
+            contacts.restore(row)
+            removed.pairings.forEach { restorePairing(it) }
+        }
     }
 
     override suspend fun addPairing(contactId: String, barcodeValue: String, password: String?): StoredPairing {
         val label = if (password != null) LABEL_PASSWORD else LABEL_PLAIN
         val info = barcodes.add(contactId, label, barcodeValue)
         val id = info.id.toString()
-        if (password != null) passwords.value = passwords.value + (id to password)
+        if (password != null) passwords.update { it + (id to password) }
         return StoredPairing(id, contactId, barcodeValue, password, passwordRequired = password != null)
     }
 
@@ -83,7 +97,7 @@ class RoomContactBook(
         val pairing = RevealedBarcode(info, value).toPairing(passwords.value)
         removedBarcodes[id] = info
         barcodes.delete(key)
-        passwords.value = passwords.value - id
+        passwords.update { it - id }
         return pairing
     }
 
@@ -98,12 +112,12 @@ class RoomContactBook(
                 createdAt = Long.MAX_VALUE, // unknown: sorts as the newest, which is what a late restore means
             )
         if (barcodes.restore(info, pairing.barcodeValue)) {
-            pairing.password?.let { passwords.value = passwords.value + (pairing.id to it) }
+            pairing.password?.let { password -> passwords.update { it + (pairing.id to password) } }
         }
     }
 
     override suspend fun rememberPassword(pairingId: String, password: String) {
-        passwords.value = passwords.value + (pairingId to password)
+        passwords.update { it + (pairingId to password) }
     }
 
     override fun forgetPasswords() {

@@ -81,6 +81,7 @@ class DataLayerTest {
         val c = data.contacts.create("VisibleContactName")
         data.barcodes.add(c.id, "label", marker)
         data.sessionStore.save(c.id, StoredSession(ByteArray(16) { 7 }, message.encodeToByteArray(), 1))
+        data.contacts.create("Opened", id = "c")
         data.openedMessageStore.put(ByteArray(16) { 9 }, om(message, 1, null, null))
         data.close()
         layers.clear()
@@ -121,7 +122,7 @@ class DataLayerTest {
             assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file.toPath())))
         }
         file.writeBytes(ByteArray(5))
-        assertFailsWith<IllegalStateException> { FileDataKeyProvider(file, crypto).getOrCreate() }
+        assertFailsWith<StorageCorruptException> { FileDataKeyProvider(file, crypto).getOrCreate() }
     }
 
     @Test
@@ -144,8 +145,7 @@ class DataLayerTest {
     @Test
     fun savingASessionForAnUnknownContactIsRefused() = runBlocking<Unit> {
         val data = open()
-        assertFailsWith<Exception> { data.sessionStore.save("nobody", StoredSession(ByteArray(16), byteArrayOf(1), 1)) }
-        Unit
+        assertFailsWith<androidx.sqlite.SQLiteException> { data.sessionStore.save("nobody", StoredSession(ByteArray(16), byteArrayOf(1), 1)) }
     }
 
     @Test
@@ -178,6 +178,7 @@ class DataLayerTest {
     fun expiredOpenedMessagesArePurgedAndOthersKept() = runBlocking<Unit> {
         val data = open()
         val store = data.openedMessageStore
+        data.contacts.create("Opened", id = "c")
         fun id(n: Int) = ByteArray(16) { n.toByte() }
         store.put(id(1), om("old", 1, null, crypto.now - 1))
         store.put(id(2), om("fresh", 1, 3, crypto.now + 60_000))

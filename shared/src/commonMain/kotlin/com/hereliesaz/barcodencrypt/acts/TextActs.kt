@@ -24,10 +24,13 @@ class TextActs(private val t: TextActions) {
     private val selection = SubjectId("text.selection")
     private val draft = SubjectId("text.draft")
 
+    /** One operation at a time: while one runs the buttons are blocked rather than queued. */
+    private val idle = Gate("text.idle", Ids.TextSource) { !t.busy }
+
     /** Puts the text back as it was before the last replacement. */
     val restore: Act = Act.alter(
         id = "text.restore", subject = selection, property = "content", target = Ids.TextSource,
-        requires = listOf(Gate("text.restorable", Ids.TextSource) { t.canRestore }),
+        requires = listOf(Gate("text.restorable", Ids.TextSource) { t.canRestore }, idle),
         emphasis = ActEmphasis.Secondary,
         perform = { TextWords.outcomeOf(t.undo()) },
     )
@@ -39,6 +42,7 @@ class TextActs(private val t: TextActions) {
             Gate("text.present", Ids.TextSource) { t.sourcePresent },
             // The key's password is never stored; the field appears under the text when it is needed.
             Gate("text.keypassword", Ids.TextSource) { t.keyPasswordReady },
+            idle,
         ),
         emphasis = ActEmphasis.Heroic, inverse = restore,
         perform = { TextWords.outcomeOf(t.encrypt()) },
@@ -51,7 +55,7 @@ class TextActs(private val t: TextActions) {
 
     val decrypt: Act = Act.reveal(
         id = "text.decrypt", target = Ids.TextReading,
-        requires = listOf(Gate("text.token", Ids.TextSource) { t.tokenPresent }),
+        requires = listOf(Gate("text.token", Ids.TextSource) { t.tokenPresent }, idle),
         emphasis = ActEmphasis.Heroic, inverse = hide,
         perform = { TextWords.outcomeOf(t.decrypt()) },
     )
@@ -59,7 +63,7 @@ class TextActs(private val t: TextActions) {
     /** Writes the opened message over its token. Only ever offered, never done on its own. */
     val replaceWithPlain: Act = Act.alter(
         id = "text.replace", subject = selection, property = "content", target = Ids.TextSource,
-        requires = listOf(Gate("text.revealed", Ids.TextReading) { t.hasRevealed }),
+        requires = listOf(Gate("text.revealed", Ids.TextReading) { t.hasRevealed }, idle),
         emphasis = ActEmphasis.Secondary, inverse = restore,
         perform = { TextWords.outcomeOf(t.replaceWithPlain()) },
     )
