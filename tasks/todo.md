@@ -16,7 +16,7 @@ Source: `tasks/audit-2026-12-11.md`. Status: **awaiting approval**.
 - [ ] 1. Skeleton: `shared` KMP module (android, desktop) + thin `androidApp`. Pins from Conveyance. Hot Reload on desktop.
 - [ ] 2. Crypto core (commonMain): real ratchet keyed per session, serialized state, enforced `openCountMax`, salted KDF for the lock. Property and regression tests first.
 - [ ] 3. Format: define the new envelope, versioned, with tests.
-- [ ] 4. Data: Room KMP, SQLCipher replacement (16 KB aligned), exported schema, no Firebase in DB open.
+- [x] 4. Data: Room KMP with the bundled SQLite driver, application-level AES-GCM sealing of sensitive columns (no SQLCipher), exported schema, no Firebase. See `docs/data/storage.md`.
 - [ ] 5. Acts: model the 27-item inventory as Conveyance `Act`/`Gate`/`Outcome`. UI renders from Acts.
 - [ ] 6. Text seam: `TextTarget` interface. `androidMain`: PROCESS_TEXT, share, IME (the only Android text paths).
 - [ ] 7. Remove accessibility service, autofill service, `OverlayService`, `SYSTEM_ALERT_WINDOW`, foreground service. Play listing and data-safety prep.
