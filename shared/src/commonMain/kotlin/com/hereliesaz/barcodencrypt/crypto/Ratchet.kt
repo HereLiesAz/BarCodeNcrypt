@@ -110,7 +110,13 @@ class Ratchet(private val crypto: CryptoProvider) {
         val remote = working.dhRemote
         if (remote == null || !remote.contentEquals(header.dhPublic)) {
             working = skipTo(working, header.previousChainLength) ?: return null
-            working = stepRatchet(working, header.dhPublic)
+            // A low-order public key makes the agreement throw; that is an unauthenticated token
+            // being bad, not an error for the caller.
+            working = try {
+                stepRatchet(working, header.dhPublic)
+            } catch (_: RuntimeException) {
+                return null
+            }
         }
         if (header.messageNumber < working.received) return null
         working = skipTo(working, header.messageNumber) ?: return null
