@@ -36,7 +36,7 @@ class UiTests {
         } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
             val tags = onAllNodes(
                 androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.TestTag),
-            ).fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] }
+            ).fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] + "=" + it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.StateDescription) + "@" + it.boundsInRoot }
             throw AssertionError("never saw '$tag'; tags present: $tags")
         }
     }
