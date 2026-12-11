@@ -25,6 +25,7 @@ kotlin {
             implementation(libs.conveyance.compose)
             implementation(compose.runtime)
             implementation(compose.foundation)
+            implementation(compose.ui)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
@@ -47,7 +48,13 @@ kotlin {
                 implementation(compose.desktop.currentOs)
             }
         }
-        val desktopTest by getting { dependsOn(jvmCommonTest) }
+        val desktopTest by getting {
+            dependsOn(jvmCommonTest)
+            dependencies {
+                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+                implementation(compose.uiTest)
+            }
+        }
     }
 }
 
@@ -64,5 +71,13 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "com.hereliesaz.barcodencrypt.MainKt"
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStandardStreams = false
     }
 }

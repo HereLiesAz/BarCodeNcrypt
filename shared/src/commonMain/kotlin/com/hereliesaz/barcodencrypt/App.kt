@@ -1,17 +1,64 @@
 package com.hereliesaz.barcodencrypt
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.hereliesaz.barcodencrypt.acts.Locations
+import com.hereliesaz.barcodencrypt.state.SessionState
+import com.hereliesaz.barcodencrypt.ui.AppWords
+import com.hereliesaz.barcodencrypt.ui.ComposeScreen
+import com.hereliesaz.barcodencrypt.ui.ContactScreen
+import com.hereliesaz.barcodencrypt.ui.ContactsScreen
+import com.hereliesaz.barcodencrypt.ui.HomeScreen
+import com.hereliesaz.barcodencrypt.ui.Ink
+import com.hereliesaz.barcodencrypt.ui.OnboardingScreen
+import com.hereliesaz.barcodencrypt.ui.OpenScreen
+import com.hereliesaz.barcodencrypt.ui.SettingsScreen
+import com.hereliesaz.barcodencrypt.ui.UnlockScreen
+import com.hereliesaz.conveyance.Place
+import com.hereliesaz.conveyance.compose.ConveyanceHost
+import com.hereliesaz.conveyance.compose.ElementRegistry
+import com.hereliesaz.conveyance.compose.Places
 
-/** Root of the shared UI. Phase 1 renders a placeholder; Acts replace it in phase 5. */
+/**
+ * Root of the shared UI. It draws whatever [model]'s Acts offer; there is no logic here beyond
+ * choosing which screen the session is on.
+ *
+ * [reducedMotion] overrides the platform (and the person's own setting) when not null.
+ * [registry] lets a test read the live element graph for Conscience.
+ */
 @Composable
-fun App() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        BasicText(APP_NAME)
+fun App(model: AppModel, reducedMotion: Boolean? = null, registry: ElementRegistry? = null) {
+    LaunchedEffect(model) { model.session.load() }
+    val reduced = reducedMotion ?: if (model.session.settings.reduceMotion) true else null
+    val words = remember { AppWords() }
+    ConveyanceHost(reducedMotion = reduced, registry = registry, words = words) {
+        Box(Modifier.fillMaxSize().background(Ink.Black)) {
+            when (model.session.phase) {
+                SessionState.Phase.Loading -> Unit
+                SessionState.Phase.Onboarding -> OnboardingScreen(model)
+                SessionState.Phase.Locked -> UnlockScreen(model)
+                SessionState.Phase.Ready -> Places(Locations.Home) { place -> PlaceContent(model, place) }
+            }
+            model.scanner.Surface()
+        }
+    }
+}
+
+@Composable
+private fun PlaceContent(model: AppModel, place: Place) {
+    val id = place.id.value
+    when {
+        id == Locations.HOME -> HomeScreen(model)
+        id == Locations.OPEN -> OpenScreen(model)
+        id == Locations.COMPOSE -> ComposeScreen(model)
+        id == Locations.CONTACTS -> ContactsScreen(model)
+        id == Locations.SETTINGS -> SettingsScreen(model)
+        id.startsWith(Locations.CONTACT_PREFIX) -> ContactScreen(model, id.removePrefix(Locations.CONTACT_PREFIX))
     }
 }
 
