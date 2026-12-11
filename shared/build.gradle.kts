@@ -23,15 +23,27 @@ kotlin {
             implementation(libs.conveyance.compose)
             implementation(compose.runtime)
             implementation(compose.foundation)
+            implementation(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
         }
+        // Android and desktop are both JVM, so one set of sources holds the crypto
+        // implementation they share. The protocol itself stays in commonMain.
+        val jvmCommonMain by creating {
+            dependsOn(commonMain.get())
+            dependencies { implementation(libs.bouncycastle) }
+        }
+        val jvmCommonTest by creating { dependsOn(commonTest.get()) }
+        androidMain.get().dependsOn(jvmCommonMain)
         val desktopMain by getting {
+            dependsOn(jvmCommonMain)
             dependencies {
                 implementation(compose.desktop.currentOs)
             }
         }
+        val desktopTest by getting { dependsOn(jvmCommonTest) }
     }
 }
 
