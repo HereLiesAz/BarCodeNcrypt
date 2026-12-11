@@ -23,6 +23,7 @@ kotlin {
             implementation(libs.conveyance.compose)
             implementation(compose.runtime)
             implementation(compose.foundation)
+            implementation(compose.ui)
             implementation(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
@@ -43,7 +44,13 @@ kotlin {
                 implementation(compose.desktop.currentOs)
             }
         }
-        val desktopTest by getting { dependsOn(jvmCommonTest) }
+        val desktopTest by getting {
+            dependsOn(jvmCommonTest)
+            dependencies {
+                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+                implementation(compose.uiTest)
+            }
+        }
     }
 }
 
