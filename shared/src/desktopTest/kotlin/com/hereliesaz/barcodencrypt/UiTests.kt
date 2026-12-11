@@ -138,8 +138,10 @@ class UiTests {
         val clock = TestCrypto()
         withHarness(clock) { bob, scope ->
             val alice = Harness(scope, clock)
-            alice.contactWithKey("Bob", "shared")
-            bob.contactWithKey("Alice", "shared")
+            runBlocking {
+                alice.contactWithKey("Bob", "shared")
+                bob.contactWithKey("Alice", "shared")
+            }
             alice.model.compose.chooseRecipient(alice.model.contacts.contacts.first().id)
             alice.model.compose.text = "see you at noon"
             runBlocking { alice.model.composeActs.encrypt.engage() }
