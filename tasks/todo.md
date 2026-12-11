@@ -1,6 +1,7 @@
 # Redesign plan
 
-Source: `tasks/audit-2026-12-11.md`. Status: **awaiting approval**.
+Source: `tasks/audit-2026-12-11.md`. Status: phases 0 to 9 done in code and docs; device
+verification and the Play listing are open (see Review).
 
 ## Decisions
 
@@ -12,17 +13,43 @@ Source: `tasks/audit-2026-12-11.md`. Status: **awaiting approval**.
 
 ## Phases
 
-- [ ] 0. Conveyance: attach repo, bump Kotlin/CMP/AGP/Gradle, release, tag. (Needs write access.)
-- [ ] 1. Skeleton: `shared` KMP module (android, desktop) + thin `androidApp`. Pins from Conveyance. Hot Reload on desktop.
-- [ ] 2. Crypto core (commonMain): real ratchet keyed per session, serialized state, enforced `openCountMax`, salted KDF for the lock. Property and regression tests first.
-- [ ] 3. Format: define the new envelope, versioned, with tests.
-- [x] 4. Data: Room KMP with the bundled SQLite driver, application-level AES-GCM sealing of sensitive columns (no SQLCipher), exported schema, no Firebase. See `docs/data/storage.md`.
-- [x] 5. Acts: model the 27-item inventory as Conveyance `Act`/`Gate`/`Outcome`. UI renders from Acts.
-- [x] 6. Text seam: `TextTarget` interface and `TextActions`/`TextActs` in `commonMain`; `:app`: PROCESS_TEXT, share, IME (the only Android text paths). See `docs/android.md`. Device testing still to do.
-- [x] 7. Legacy `:app` removed: no accessibility service, autofill service, `OverlayService`, `SYSTEM_ALERT_WINDOW`, foreground service, Firebase, Hilt or SQLCipher. `:app` is a thin shell over `:shared` (`docs/android.md`). Persistence wired (`RoomContactBook`, sealed lock and settings). Play listing text and data-safety form are still to be filled in the console.
-- [x] 8. Scanner/add-key flow: `CameraScanner` (CameraX + bundled ML Kit), one result, lifecycle-bound, permission and denied states. Device testing still to do.
-- [ ] 9. Docs reset (README, CHANGELOG, TODO to match code). CI: build AAB + APK, tests, lint.
+- [x] 0. Conveyance bumped and released; 0.5.8 is consumed from JitPack.
+- [x] 1. Skeleton: `shared` KMP module (android, desktop) and a thin Android app. Hot Reload plugin on desktop. (#35)
+- [x] 2. Crypto core (commonMain): Double Ratchet keyed per session, serialised state, enforced `openCountMax`, salted Argon2id lock. (#36)
+- [x] 3. Format: `~BCE1~` envelope, versioned header, with tests. (#36)
+- [x] 4. Data: Room KMP with the bundled SQLite driver, application-level AES-GCM sealing of sensitive columns (no SQLCipher), exported schema, no Firebase. See `docs/data/storage.md`. (#39)
+- [x] 5. Acts: the 27-item inventory as Conveyance `Act`/`Gate`/`Outcome`. UI renders from Acts. (#38)
+- [x] 6. Text seam: `TextTarget`, `TextActions`/`TextActs` in `commonMain`; `:app`: PROCESS_TEXT, share, IME. (#41)
+- [x] 7. Legacy `:app` removed; `:app` is a thin shell over `:shared`; persistence wired. (#40)
+- [x] 8. Camera scanner: CameraX and bundled ML Kit, one result, lifecycle-bound, permission and denied states. (#40)
+- [x] 9. Docs reset (README, CHANGELOG, TODO, protocol spec, Play prep), CI finish with the documentation link check.
 
 ## Review
 
-(empty)
+What shipped, by phase, is in the list above; each pull request carries its own tests. The pieces:
+
+- **Crypto**: Double Ratchet over a pre-shared key (Argon2id, HKDF-SHA256, X25519, AES-256-GCM),
+  `~BCE1~` token with an authenticated header, skip window of 1000, TTL and open-count limits with
+  a tombstone, serialised state, `SecureChannel` as the single entry point. Specified in
+  `docs/crypto/protocol.md`.
+- **Data**: Room KMP, four tables, sealed columns, Keystore-wrapped data key on Android, key file
+  on desktop, sealed lock and settings files.
+- **UI**: every operation is an Act; Conscience audits run in the desktop UI tests.
+- **Android**: manifest has `CAMERA` only and removes `INTERNET`; backup is off; `FLAG_SECURE`;
+  three text entry points.
+- **CI**: debug build, unit and desktop tests, lint, release APK and bundle, merged-manifest
+  permission check, schema artifacts, documentation link check.
+
+Unverified, and stated as such in the docs:
+
+- Nothing in `:app` that needs a device has been run on one: camera, permission prompt, torch,
+  selection menu, share target, keyboard. CI compiles and lints them.
+- `hotRunDesktop` has not been run in this environment.
+- No release has been built with real signing values, and nothing has been uploaded to Play.
+- `conveyance-auditor` is not run (it calls an LLM).
+- The offline-guessing weakness of a barcode-only key is a property of the design, documented, and
+  not mitigated beyond Argon2 cost.
+
+Found while writing the docs (code, not changed here): the Argon2 test named for RFC 9106 does not
+check the RFC digest; the TTL check on a first open runs before the token is authenticated, so a
+tampered token can read as Expired.

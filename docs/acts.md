@@ -76,7 +76,8 @@ tried with every stored key.
 
 `BarcodeScanner.scan()` returns `Scanned | Cancelled | PermissionDenied | Unavailable`, and may
 draw its own surface (`Surface()`), which `App` places above everything. Desktop uses
-`ManualEntryScanner` (type or paste the value). The Android camera implementation is a later phase.
+`ManualEntryScanner` (type or paste the value). Android uses `CameraScanner` (see
+[`android.md`](android.md)).
 
 ## Verification
 
@@ -190,3 +191,7 @@ values and passwords, so an undo after a lock answers `Expired`); the key drafts
 and sealed output; the open screen's input, extra password and opened text; every `TextActions`
 (the selection menu's and any made with `AppModel.newTextActions()`); the lock and reset drafts.
 A deliberate lock also clears decrypted text from the clipboard; leaving the app does not.
+
+Both entry points run on the real data layer (`createAndroidDataLayer`, `openDesktopDataLayer`),
+through `RoomContactBook`, `SealedLockStore` and `SealedSettingsStore`; see
+[`data/storage.md`](data/storage.md). The memory-only ports in `ports/InMemory.kt` are for tests.
