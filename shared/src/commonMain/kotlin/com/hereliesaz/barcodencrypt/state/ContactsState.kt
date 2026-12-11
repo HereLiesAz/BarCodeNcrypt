@@ -114,6 +114,12 @@ class ContactsState(
         return Outcome.Done
     }
 
+    /** Holds a key's password for this unlocked session. It is never written to storage. */
+    suspend fun rememberPassword(pairingId: String, password: String) {
+        book.rememberPassword(pairingId, password)
+        pairings = pairings.map { if (it.id == pairingId) it.copy(password = password) else it }
+    }
+
     suspend fun deletePairing(id: String): Outcome {
         val removed = book.removePairing(id) ?: return Outcome.Failed(Refusal.Conflicted)
         removedPairings[id] = removed

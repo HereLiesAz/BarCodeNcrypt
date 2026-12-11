@@ -36,6 +36,7 @@ object Ids {
 
     val Recipients = ElementId("compose.recipients")
     val MessageField = ElementId("compose.text")
+    val ComposeKeyPassword = ElementId("compose.keypassword")
     val ComposeTtl = ElementId("compose.ttl")
     val ComposeOpens = ElementId("compose.opens")
     val Output = ElementId("compose.output")
@@ -230,6 +231,9 @@ class ComposeActs(private val m: ComposeState, private val nav: NavActs) {
         requires = listOf(
             Gate("recipient.chosen", Ids.Recipients) { m.recipientChosen },
             Gate("message.text", Ids.MessageField) { m.textPresent },
+            // Key passwords are never stored, so after a restart a field appears under the message
+            // and must be filled. The gate resolves at the message field, which is always composed.
+            Gate("key.password", Ids.MessageField) { m.keyPasswordReady },
         ),
         emphasis = ActEmphasis.Heroic,
         perform = { m.encrypt() },

@@ -110,4 +110,5 @@ fun openDesktopDataLayer(
     database = desktopDatabaseBuilder(File(dir, DesktopPaths.DATABASE_NAME)).configured(),
     crypto = crypto,
     dataKeyProvider = FileDataKeyProvider(File(dir, DesktopPaths.DATA_KEY_NAME), crypto),
+    blobs = FileBlobStores(dir),
 )

@@ -57,6 +57,10 @@ class InMemoryContactBook : ContactBook {
     override suspend fun restorePairing(pairing: StoredPairing) {
         if (pairingList.value.none { it.id == pairing.id }) pairingList.value = pairingList.value + pairing
     }
+
+    override suspend fun rememberPassword(pairingId: String, password: String) {
+        pairingList.value = pairingList.value.map { if (it.id == pairingId) it.copy(password = password) else it }
+    }
 }
 
 class InMemoryLockStore(var record: LockRecord? = null) : LockStore {

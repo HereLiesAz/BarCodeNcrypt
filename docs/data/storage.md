@@ -51,6 +51,23 @@ Contact names, labels, timestamps and the open counters are plaintext.
   (directory `rwx------`) on POSIX systems. A key file of the wrong size is an error, never
   replaced.
 
+## Ports over storage
+
+`DataLayer` also builds the adapters the app model takes:
+
+- `contactBook` (`RoomContactBook`): contacts and keys. A key's id is its barcode row id as text.
+  **Key passwords are never stored.** The barcode's label column records only that a password goes
+  with the key (`"password"`); the password itself is held in memory by the adapter for the
+  unlocked session, and `forgetPasswords()` (called when the app locks) drops it. After a restart a
+  key reports `passwordRequired = true` and `password = null`, and the compose screen asks again.
+  Undo (`restoreContact`, `restorePairing`) re-inserts rows with their original ids and creation
+  times, so "the newest key" does not change; a deleted contact's ratchet sessions are not
+  restorable and start afresh.
+- `lockStore` (`SealedLockStore`) and `settingsStore` (`SealedSettingsStore`): small files
+  (`lock.sealed`, `settings.sealed`) next to the database, sealed with the data key, written
+  atomically. The lock blob that fails to open is reported as `StorageCorruptException`, never read
+  as "no lock". Unreadable settings fall back to defaults.
+
 ## Use
 
 ~~~kotlin

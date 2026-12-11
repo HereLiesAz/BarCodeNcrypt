@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.Barcodencrypt" parent="android:Theme.Material.NoActionBar" />
-
-    <style name="Theme.App.Starting" parent="Theme.Barcodencrypt">
-        <item name="android:windowBackground">@color/dark_gray</item>
+    <!-- Black from the first frame: the window background, the splash and the app draw the same colour. -->
+    <style name="Theme.BarCodeNcrypt" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/ink_black</item>
+        <item name="android:colorBackground">@color/ink_black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

@@ -11,10 +11,19 @@ class DataLayer(
     val database: AppDatabase,
     crypto: CryptoProvider,
     dataKeyProvider: DataKeyProvider,
+    blobs: BlobStores,
 ) : AutoCloseable {
     val sealer: FieldSealer = AesGcmFieldSealer(crypto, dataKeyProvider.getOrCreate())
     val contacts = ContactRepository(database.contacts(), crypto)
     val barcodes = BarcodeRepository(database.barcodes(), sealer, crypto)
+
+    /** Contacts and keys, for `AppModel`. Key passwords are held in memory only. */
+    val contactBook = RoomContactBook(contacts, barcodes)
+
+    /** The local lock's salted hash, sealed. */
+    val lockStore = SealedLockStore(blobs.open(LOCK_BLOB), sealer)
+
+    val settingsStore = SealedSettingsStore(blobs.open(SETTINGS_BLOB), sealer)
 
     /** Pass to `SecureChannel` as its `SessionStore`. */
     val sessionStore = RoomSessionStore(database.sessions(), sealer)
@@ -26,4 +35,9 @@ class DataLayer(
     suspend fun purgeExpired(): Int = openedMessageStore.purgeExpiredCount()
 
     override fun close() = database.close()
+
+    companion object {
+        const val LOCK_BLOB = "lock.sealed"
+        const val SETTINGS_BLOB = "settings.sealed"
+    }
 }

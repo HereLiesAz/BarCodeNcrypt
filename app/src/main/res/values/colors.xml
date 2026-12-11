@@ -1,21 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
-
-    <!-- A funereal palette. -->
-    <color name="dark_gray">#FF121212</color>
-    <color name="medium_gray">#FF242424</color>
-    <color name="light_gray">#FF888888</color>
-    <color name="gray">#FF808080</color>
-    <color name="off_white">#FFE0E0E0</color>
-    <color name="enabled_green">#4CAF50</color>
-    <color name="disabled_red">#D32F2F</color>
-
-    <!-- Added missing colors -->
-    <color name="light_blue_600">#039BE5</color>
-    <color name="light_blue_900">#01579B</color>
-    <color name="light_blue_A200">#40C4FF</color>
-    <color name="light_blue_A400">#00B0FF</color>
-    <color name="black_overlay">#66000000</color>
+    <!-- The same black the shared UI draws on, so the window never flashes another colour. -->
+    <color name="ink_black">#FF050505</color>
+    <color name="ink_bone">#FFEFEFEF</color>
 </resources>
