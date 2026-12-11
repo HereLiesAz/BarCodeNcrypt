@@ -4,6 +4,7 @@ Active documentation for v1.0:
 
 - [`crypto/wire-format.md`](crypto/wire-format.md) — canonical on-wire reference for
   the `~BCEv5~` envelope, including the test vector unit tests assert against.
+- [`data/storage.md`](data/storage.md) — the `:shared` persistence layer (Room KMP, sealed columns, data key).
 - [`superpowers/plans/2026-05-21-plan-{1..5}-*.md`](superpowers/plans/) — original
   per-plan design documents. The implementation is largely complete; treat these as
   the rationale behind the current code, not as a roadmap.
