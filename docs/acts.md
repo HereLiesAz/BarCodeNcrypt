@@ -76,7 +76,8 @@ tried with every stored key.
 
 `BarcodeScanner.scan()` returns `Scanned | Cancelled | PermissionDenied | Unavailable`, and may
 draw its own surface (`Surface()`), which `App` places above everything. Desktop uses
-`ManualEntryScanner` (type or paste the value). The Android camera implementation is a later phase.
+`ManualEntryScanner` (type or paste the value). Android uses `CameraScanner` (see
+[`android.md`](android.md)).
 
 ## Verification
 
@@ -148,8 +149,6 @@ frame, not a defect of the screen, and is worth reporting to Conveyance.
 
 ## Data layer
 
-The desktop entry point still runs on memory-only stores. Wiring `openDesktopDataLayer` is not a
-drop-in: the data layer never stores key passwords, identifies barcodes by `Long` ids, has no
-restore for a deleted contact or key, and has sessions with a foreign key to its own contacts, so
-mixing its session store with an in-memory contact book would violate that key. A `ContactBook`
-adapter over `ContactRepository`/`BarcodeRepository` is the next step.
+Both entry points run on the real data layer (`createAndroidDataLayer`, `openDesktopDataLayer`),
+through `RoomContactBook`, `SealedLockStore` and `SealedSettingsStore`; see
+[`data/storage.md`](data/storage.md). The memory-only ports in `ports/InMemory.kt` are for tests.

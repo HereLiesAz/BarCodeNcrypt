@@ -1,24 +1,26 @@
 # docs/
 
-Active documentation for v1.0:
+Start with [`../README.md`](../README.md). Read the protocol page before touching
+`shared/src/commonMain/.../crypto/`.
 
-- [`crypto/wire-format.md`](crypto/wire-format.md) — canonical on-wire reference for
-  the `~BCEv5~` envelope, including the test vector unit tests assert against.
-- [`acts.md`](acts.md) — the Acts model for the shared UI (Conveyance), the inventory mapping, the text seam
-  (`TextTarget`, `TextActions`) and how it is tested.
-- [`android.md`](android.md) — the thin `:app` module: manifest and Play rationale, permissions, backup
-  rules, the camera scanner, the text entry points (selection menu, share target, optional keyboard),
-  versioning and how the release workflows build it.
-- [`data/storage.md`](data/storage.md) — the `:shared` persistence layer (Room KMP, sealed columns, data key).
-- [`superpowers/plans/2026-05-21-plan-{1..5}-*.md`](superpowers/plans/) — original
-  per-plan design documents. The implementation is largely complete; treat these as
-  the rationale behind the current code, not as a roadmap.
-- [`superpowers/specs/2026-05-21-remediation-design.md`](superpowers/specs/2026-05-21-remediation-design.md)
-  — the parent design spec that the five plans were derived from.
+| Page | What it covers |
+| --- | --- |
+| [`crypto/protocol.md`](crypto/protocol.md) | The `~BCE1~` token, header layout, key derivation, ratchet, limits and tombstone, state codec, `SecureChannel`, and what it does not guarantee |
+| [`data/storage.md`](data/storage.md) | The `:shared` persistence layer: Room KMP, sealed columns, the data key |
+| [`acts.md`](acts.md) | The Acts model for the shared UI, the audit inventory mapping, the text seam |
+| [`android.md`](android.md) | The thin `:app` module: manifest, permissions, backup, scanner, text entry points, versioning, release builds |
+| [`release.md`](release.md) | Producing a signed bundle and the Play Console runbook |
+| [`play.md`](play.md) | Data safety answers, content rating notes, listing drafts, the manual checklist |
+| [`TERMS_OF_SERVICE.md`](TERMS_OF_SERVICE.md) | Terms of service |
 
-Out-of-tree references (kept in conversation memory but not committed):
-- The path-to-production roadmap (Plans 0–6) that drove the green-build push.
-- A reference for the AzNavRail library (DSL, design constraints, version 9.x bump).
+Outside `docs/`:
 
-If you're new to the codebase, start with [`../README.md`](../README.md) and then read
-`crypto/wire-format.md` before touching anything in `shared/src/commonMain/.../crypto/`.
+- [`../TODO.md`](../TODO.md): open items.
+- [`../CHANGELOG.md`](../CHANGELOG.md): what changed.
+- [`../tasks/todo.md`](../tasks/todo.md): the redesign plan and its review.
+- [`../tasks/lessons.md`](../tasks/lessons.md): lessons learned.
+- [`../tasks/audit-2026-12-11.md`](../tasks/audit-2026-12-11.md): the audit of the legacy app that
+  led to the redesign. Historical: it describes code that no longer exists.
+- [`../.github/workflows/README.md`](../.github/workflows/README.md): workflow outcomes.
+
+Links in these pages are checked in CI by `scripts/check-doc-links.py`.

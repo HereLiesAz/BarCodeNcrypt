@@ -58,26 +58,9 @@ Google services file is needed.
 
 ## 5. Play Console: first submission
 
-These cannot be automated; do them once per app.
-
-1. **Create app.** Bundle ID `com.hereliesaz.barcodencrypt`.
-2. **Data safety form.** The app collects and shares nothing:
-   - No data collected, no data shared.
-   - Contacts (names the user types), barcodes, ratchet state and opened messages are stored on
-     device only, sealed with a key held in the Android Keystore.
-   - The camera is used to read barcodes; frames are processed on device with the bundled ML Kit
-     model and never stored or sent.
-   - No account, no analytics, no ads. The app declares no network permission.
-3. **Permissions.** Only `CAMERA`. No accessibility service, autofill, overlay or foreground
-   service declarations are needed.
-4. **Content rating.** Fill the questionnaire; the app has no user-generated content shown to
-   other users.
-5. **Target audience.** Adults.
-6. **Privacy policy URL.** Required. It must say: local-only storage, the camera is used only to
-   read a barcode, nothing is collected or shared.
-7. **Store listing assets.** A 512 px icon (export the launcher icon), a 1024x500 feature graphic,
-   at least two phone screenshots (note `FLAG_SECURE` blocks screenshots on the device; use a
-   debug build or the emulator's capture), a short description (80 characters) and a full one.
+These cannot be automated; do them once per app. The data safety answers, content rating notes,
+listing drafts and the checklist (privacy policy URL, icon, screenshots) are in
+[`play.md`](play.md). Bundle ID: `com.hereliesaz.barcodencrypt`.
 
 ## 6. Rollout
 

@@ -1,36 +1,90 @@
 # BarCodeNcrypt
 
-An Android app where physical barcodes are decryption keys. Scan a barcode to decrypt
-messages on-screen; nothing leaves the device without a barcode the sender has agreed
-on out-of-band.
+Two people share a barcode. The barcode is the key. Text encrypted with it travels through any
+chat app as an ordinary-looking string, and opens only for someone who scans the same barcode.
 
-## What's in v1.0
+It runs on Android and on the desktop (for development). It has no account, no server and no
+network access.
 
-- **v5 Double Ratchet** crypto (Argon2id bootstrap + Tink X25519 + HKDF + AES-256-GCM).
-  Wire format `~BCEv5~<base64>`; the binary header is GCM-authenticated. Out-of-order
-  delivery within a 1000-message skip window. See
-  [`docs/crypto/wire-format.md`](docs/crypto/wire-format.md).
-- **Accessibility-service-driven overlay** — `MessageDetectionService` watches active
-  windows for `~BCEv5~` tokens, hands them to an `OverlayService` that renders an
-  in-place decrypt / encrypt UI. The plaintext window is `FLAG_SECURE` so it can't be
-  screenshotted.
-- **SQLCipher**-encrypted Room database (`barcodencrypt_database`). Key material is
-  excluded from auto-backup and from device-transfer.
-- **Hilt** end-to-end: `@HiltAndroidApp` on the Application, `@AndroidEntryPoint` on
-  every Activity / Service, `@HiltViewModel` for every ViewModel.
-- **AzNavRail 9.x** chrome via `AzHostActivityLayout` + `AzNavHost`. Rail items: Home,
-  Compose, Scan. Menu: Settings. Onboarding stays outside the rail.
-- **Firebase Auth** (Google sign-in via Credential Manager, plus a local master
-  password fallback). **App Check** uses Play Integrity in release builds and the
-  debug provider in debug builds.
-- **R8 minification** with concrete keep-rules for every reflective library; the
-  release APK builds cleanly.
+## How it works
+
+1. **Agree on a barcode out of band.** Anything scannable: a book, a receipt, a printed code. Add
+   an optional password for more strength; the barcode alone is a shared label, not a strong
+   secret (see [limits](docs/crypto/protocol.md#9-what-this-does-not-guarantee)).
+2. **Add the other person as a contact** and scan the barcode (or type its value) to save it as a
+   key for them.
+3. **Compose.** Pick the contact, type the message, optionally set an expiry (1 hour, 1 day,
+   7 days) and a number of opens (once, 3, 10). The result is a `~BCE1~...` token. Copy it into
+   any chat.
+4. **Open.** Paste a token into the app. A stored key that fits opens it. Messages that were
+   opened can be shown again until their limits run out; after that nothing is left to show.
+
+On Android the app can also act on text in other apps: select text and choose
+"Encrypt / decrypt with BarCodeNcrypt" from the selection menu, share text to the app, or enable
+the optional action-bar keyboard. None of these needs a permission beyond the camera, and none
+reads anything the person did not hand over. Details in [`docs/android.md`](docs/android.md).
+
+Messages are encrypted with a Double Ratchet keyed from the barcode and password, so each message
+has its own key and replies give forward secrecy after the first exchange. TTL and open counts are
+enforced by the receiving app and are advisory: they bind an honest client.
+
+## What is stored
+
+Contacts, keys, ratchet state and opened messages stay on the device, in a local database whose
+sensitive columns are sealed with AES-256-GCM under a key held in the Android Keystore (a key file
+on desktop). Nothing is backed up or transferred. A local lock (a password, optional) gates the
+app. There is no migration from the legacy app; it started over.
+
+## Build and run
+
+Requirements: JDK 21 and, for Android, the Android SDK (compile SDK 37.1).
+
+~~~sh
+# Desktop, with Compose Hot Reload (edit a composable, see it change)
+./gradlew :shared:hotRunDesktop
+
+# Android debug build
+./gradlew :app:assembleDebug
+
+# Tests: JVM unit tests for :app and the shared crypto, data and UI tests on desktop
+./gradlew :app:testDebugUnitTest :shared:desktopTest
+
+# Lint
+./gradlew :app:lintDebug
+
+# Release APK and bundle (signed with the debug key unless signing values are set)
+./gradlew :app:assembleRelease :app:bundleRelease
+~~~
+
+`hotRunDesktop` is the Compose Hot Reload task for the `desktop` target (`hotRun` plus the target
+name). On desktop the scanner is a text box: type or paste the barcode value.
+
+CI runs the same commands on every pull request; see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+Releases are built by central workflows, see [`docs/release.md`](docs/release.md).
+
+## Layout
+
+~~~text
+shared/   Kotlin Multiplatform module (Android + desktop): crypto, wire format, Room data layer,
+          the Acts (Conveyance) and shared Compose UI, the text seam
+app/      thin Android shell: manifest, camera scanner, selection menu, share target, keyboard
+docs/     documentation, indexed in docs/INDEX.md
+tasks/    the redesign plan, its review, and lessons learned
+scripts/  repository checks (documentation links)
+~~~
+
+## Documentation
+
+- [`docs/INDEX.md`](docs/INDEX.md): index
+- [`docs/crypto/protocol.md`](docs/crypto/protocol.md): wire format, key derivation, ratchet, limits
+- [`docs/data/storage.md`](docs/data/storage.md): the persistence layer
+- [`docs/acts.md`](docs/acts.md): the Acts model and the text seam
+- [`docs/android.md`](docs/android.md): the Android app, manifest, entry points
+- [`docs/release.md`](docs/release.md) and [`docs/play.md`](docs/play.md): releasing and the Play listing
+- [`TODO.md`](TODO.md): what is still open
 
 ## Privacy
 
-BarCodeNcrypt stores barcode-derived ratchet state locally only. There is no
-server-side message store and no telemetry. The accessibility service runs only when
-the user enables it in system settings; it does not exfiltrate node content. Firebase
-Auth identifiers (uid / display name / email) are persisted by the SDK for sign-in
-state restoration. The full privacy policy is published at the URL declared in the
-Play Store listing.
+No data is collected or shared and the app declares no network permission. The camera reads
+barcodes on the device; frames are not stored. The terms are in
+[`docs/TERMS_OF_SERVICE.md`](docs/TERMS_OF_SERVICE.md).
