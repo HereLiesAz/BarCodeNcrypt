@@ -48,6 +48,9 @@ interface BarcodeDao {
     @Query("SELECT * FROM barcodes WHERE contactId = :contactId ORDER BY createdAt, id")
     fun observeForContact(contactId: String): Flow<List<BarcodeEntity>>
 
+    @Query("SELECT * FROM barcodes ORDER BY createdAt, id")
+    fun observeAll(): Flow<List<BarcodeEntity>>
+
     @Query("SELECT COUNT(*) FROM barcodes")
     suspend fun count(): Int
 }

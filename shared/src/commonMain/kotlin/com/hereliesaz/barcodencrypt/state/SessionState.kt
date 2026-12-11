@@ -39,6 +39,7 @@ class SessionState(
     private val settingsStore: AppSettingsStore,
     private val lock: PasswordLock,
     private val cpu: CoroutineDispatcher = Dispatchers.Default,
+    private val onLocked: () -> Unit = {},
 ) {
     enum class Phase { Loading, Onboarding, Locked, Ready }
 
@@ -123,6 +124,7 @@ class SessionState(
     fun lockNow(): Outcome {
         if (record == null) return Outcome.Failed(Refusal.Invalid)
         draft.clear()
+        onLocked()
         phase = Phase.Locked
         return Outcome.Done
     }

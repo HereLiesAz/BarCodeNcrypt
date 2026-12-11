@@ -23,9 +23,10 @@ kotlin {
         commonMain.dependencies {
             api(libs.conveyance.core)
             implementation(libs.conveyance.compose)
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.ui)
+            // api: the Android app module implements `BarcodeScanner.Surface()` and needs these types.
+            api(compose.runtime)
+            api(compose.foundation)
+            api(compose.ui)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)

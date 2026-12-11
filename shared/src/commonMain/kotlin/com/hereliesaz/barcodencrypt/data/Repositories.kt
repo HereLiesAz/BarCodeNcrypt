@@ -6,6 +6,7 @@ import com.hereliesaz.barcodencrypt.crypto.OpenedMessageStore
 import com.hereliesaz.barcodencrypt.crypto.SessionStore
 import com.hereliesaz.barcodencrypt.crypto.StorageCorruptException
 import com.hereliesaz.barcodencrypt.crypto.StoredSession
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -20,6 +21,11 @@ data class BarcodeInfo(
     val createdAt: Long,
 )
 
+/** A barcode and its value. The value is a secret: it stays out of [toString]. */
+class RevealedBarcode(val info: BarcodeInfo, val value: String) {
+    override fun toString(): String = "RevealedBarcode(${info.id})"
+}
+
 class ContactRepository(private val dao: ContactDao, private val crypto: CryptoProvider) {
     /** Creates a contact. [id] is the local handle SecureChannel uses; it never leaves the device. */
     suspend fun create(name: String, id: String = crypto.randomBytes(16).toHex()): Contact {
@@ -27,6 +33,17 @@ class ContactRepository(private val dao: ContactDao, private val crypto: CryptoP
         val entity = ContactEntity(id, name.trim(), crypto.nowMillis())
         dao.insert(entity)
         return entity.toContact()
+    }
+
+    /**
+     * Puts a deleted contact back with its original id and creation time, so an undo is exact.
+     * Returns false when a contact with that id exists already. Its barcodes are restored separately
+     * with [BarcodeRepository.restore]; its sessions are gone and start afresh.
+     */
+    suspend fun restore(contact: Contact): Boolean {
+        if (dao.get(contact.id) != null) return false
+        dao.insert(ContactEntity(contact.id, contact.name, contact.createdAt))
+        return true
     }
 
     suspend fun rename(id: String, name: String): Boolean {
@@ -61,6 +78,27 @@ class BarcodeRepository(
         return BarcodeInfo(id, contactId, label, keyType, createdAt)
     }
 
+    /**
+     * Puts a deleted barcode back: same id, same creation time, sealed again under its contact.
+     * Returns false when the id is taken or the contact no longer exists.
+     */
+    suspend fun restore(info: BarcodeInfo, value: String): Boolean {
+        require(value.isNotEmpty()) { "barcode value must not be empty" }
+        if (dao.get(info.id) != null) return false
+        val sealed = sealer.seal(value.encodeToByteArray(), valueAad(info.contactId))
+        return try {
+            dao.insert(BarcodeEntity(info.id, info.contactId, info.label, sealed, info.keyType, info.createdAt))
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The contact row is gone (foreign key); there is nothing to restore into.
+            false
+        }
+    }
+
+    suspend fun info(id: Long): BarcodeInfo? = dao.get(id)?.toInfo()
+
     suspend fun relabel(id: Long, label: String): Boolean = dao.relabel(id, label) > 0
     suspend fun delete(id: Long): Boolean = dao.delete(id) > 0
 
@@ -80,6 +118,17 @@ class BarcodeRepository(
         dao.forContact(contactId).mapNotNull { row ->
             sealer.open(row.sealedValue, valueAad(row.contactId))?.decodeToString()
         }
+
+    /**
+     * Every barcode with its value, oldest first, re-emitted on each change. Rows that fail to
+     * open are left out rather than failing the stream.
+     */
+    fun observeAllRevealed(): Flow<List<RevealedBarcode>> = dao.observeAll().map { rows ->
+        rows.mapNotNull { row ->
+            sealer.open(row.sealedValue, valueAad(row.contactId))
+                ?.let { RevealedBarcode(row.toInfo(), it.decodeToString()) }
+        }
+    }
 
     private fun BarcodeEntity.toInfo() = BarcodeInfo(id, contactId, label, keyType, createdAt)
     private fun valueAad(contactId: String) = aad("barcode", contactId)

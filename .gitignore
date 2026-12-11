@@ -19,7 +19,6 @@ local.properties
 /.kotlin/sessions/kotlin-compiler-9595242771260543893.salive
 /.kotlin/sessions/kotlin-compiler-7853381810772336704.salive
 /.kotlin/sessions/kotlin-compiler-6660111042159838741.salive
-/app/google-services.json
 
 # Release signing — keystore stays out of git; CI supplies values via secrets.
 keystore.properties
@@ -27,4 +26,3 @@ keystore.properties
 *.keystore
 
 .ideaz/
-/app/release/app-release.aab

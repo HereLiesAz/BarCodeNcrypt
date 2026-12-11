@@ -10,6 +10,7 @@ import com.hereliesaz.barcodencrypt.crypto.SecureChannel
 import com.hereliesaz.barcodencrypt.ports.Clipboard
 import com.hereliesaz.barcodencrypt.ports.Contact
 import com.hereliesaz.barcodencrypt.ports.OpensChoice
+import com.hereliesaz.barcodencrypt.ports.StoredPairing
 import com.hereliesaz.barcodencrypt.ports.TtlChoice
 import com.hereliesaz.conveyance.Outcome
 import com.hereliesaz.conveyance.Refusal
@@ -48,6 +49,22 @@ class ComposeState(
     val textPresent: Boolean get() = text.isNotBlank()
     val hasOutput: Boolean get() = output != null
 
+    /** The key a message to the chosen recipient is sealed with: the newest one. */
+    private val chosenKey: StoredPairing?
+        get() = recipientId?.let { id -> contacts.keysOf(id).lastOrNull() }
+
+    /**
+     * The chosen key was made with a password this device does not hold, because passwords are
+     * never stored. The person types it once per unlocked session.
+     */
+    val needsKeyPassword: Boolean
+        get() = chosenKey?.let { it.passwordRequired && it.password == null } == true
+
+    var keyPassword by mutableStateOf("")
+
+    /** True when the key's password is held, or has been typed. */
+    val keyPasswordReady: Boolean get() = !needsKeyPassword || keyPassword.isNotEmpty()
+
     fun chooseRecipient(id: String): Outcome {
         if (recipients.none { it.id == id }) return Outcome.Failed(Refusal.Invalid)
         recipientId = id
@@ -71,11 +88,18 @@ class ComposeState(
         if (id == null || !recipientChosen || !textPresent) return Outcome.Failed(Refusal.Invalid)
         // The newest key for the contact: a session already started with an older one carries on.
         val key = contacts.keysOf(id).lastOrNull() ?: return Outcome.Failed(Refusal.Invalid)
-        val pairing = key.toPairing()
+        val typed = keyPassword.takeIf { needsKeyPassword && it.isNotEmpty() }
+        if (needsKeyPassword && typed == null) return Outcome.Failed(Refusal.Invalid)
+        val pairing = if (typed != null) Pairing(key.contactId, key.barcodeValue, typed) else key.toPairing()
         val message = text
         val limits = limits()
         return try {
             output = withContext(cpu) { channel.seal(pairing, message, limits) }
+            if (typed != null) {
+                // Held in memory for this unlocked session only, so it is asked for once.
+                contacts.rememberPassword(key.id, typed)
+                keyPassword = ""
+            }
             Outcome.Done
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -93,6 +117,7 @@ class ComposeState(
     fun clear() {
         text = ""
         output = null
+        keyPassword = ""
     }
 }
 

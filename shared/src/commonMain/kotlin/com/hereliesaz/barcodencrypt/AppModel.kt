@@ -35,7 +35,8 @@ class AppModel(
     clipboard: Clipboard,
     cpu: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    val session = SessionState(lockStore, settingsStore, lock, cpu)
+    // Key passwords live in memory only; locking drops them.
+    val session = SessionState(lockStore, settingsStore, lock, cpu, onLocked = { book.forgetPasswords() })
     val contacts = ContactsState(scope, book, scanner)
     val compose = ComposeState(channel, contacts, session, clipboard, cpu)
     val open = OpenState(channel, contacts, cpu)

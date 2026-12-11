@@ -13,12 +13,19 @@ import kotlinx.coroutines.flow.Flow
 /** Someone the person exchanges messages with. [id] is a local handle and never leaves the device. */
 data class Contact(val id: String, val name: String)
 
-/** A barcode (and optional password) shared with one contact. These are secrets. */
+/**
+ * A barcode (and optional password) shared with one contact. These are secrets.
+ *
+ * [passwordRequired] says the key was made with a password. A store that never writes passwords
+ * to disk returns [password] as null after a restart while this stays true; the app then asks for
+ * the password again before it can use the key.
+ */
 data class StoredPairing(
     val id: String,
     val contactId: String,
     val barcodeValue: String,
     val password: String?,
+    val passwordRequired: Boolean = password != null,
 ) {
     fun toPairing(): Pairing = Pairing(contactId, barcodeValue, password)
 
@@ -43,6 +50,17 @@ interface ContactBook {
     suspend fun addPairing(contactId: String, barcodeValue: String, password: String?): StoredPairing
     suspend fun removePairing(id: String): StoredPairing?
     suspend fun restorePairing(pairing: StoredPairing)
+
+    /**
+     * Keeps a key's password for this unlocked session. Stores that persist nothing secret call
+     * this to hold it in memory only; the default does nothing.
+     */
+    suspend fun rememberPassword(pairingId: String, password: String) {
+    }
+
+    /** Drops every password held in memory. Called when the app locks. */
+    fun forgetPasswords() {
+    }
 }
 
 /** Where the local lock's salted hash lives. */

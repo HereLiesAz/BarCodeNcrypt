@@ -100,4 +100,5 @@ fun createAndroidDataLayer(
     database = androidDatabaseBuilder(context).configured(),
     crypto = crypto,
     dataKeyProvider = AndroidKeystoreDataKeyProvider(context),
+    blobs = FileBlobStores(context.applicationContext.filesDir),
 )
