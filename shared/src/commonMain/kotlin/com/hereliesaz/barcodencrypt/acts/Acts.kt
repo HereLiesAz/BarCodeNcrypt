@@ -48,6 +48,15 @@ object Ids {
 
     val ScanField = ElementId("scan.field")
 
+    // The text seam (selection menu, keyboard). Separate from compose/open so their drafts are untouched.
+    val TextSource = ElementId("text.source")
+    val TextRecipients = ElementId("text.recipients")
+    val TextKeyPassword = ElementId("text.keypassword")
+    val TextTtl = ElementId("text.ttl")
+    val TextOpens = ElementId("text.opens")
+    val TextOutput = ElementId("text.output")
+    val TextReading = ElementId("text.reading")
+
     val NavOpen = ElementId("nav.open")
     val NavCompose = ElementId("nav.compose")
     val NavContacts = ElementId("nav.contacts")
@@ -64,6 +73,10 @@ object Locations {
     const val CONTACT_PREFIX = "contact:"
 
     val Home: Place = Place.root(HOME)
+
+    /** Where text shared to the app lands: a genuine beginning, since the app was opened for it. */
+    val OpenStart: Place = Place.root(OPEN)
+    val ComposeStart: Place = Place.root(COMPOSE)
 }
 
 private fun enter(

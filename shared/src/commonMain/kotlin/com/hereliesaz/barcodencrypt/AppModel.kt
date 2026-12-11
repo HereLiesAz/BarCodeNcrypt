@@ -5,6 +5,7 @@ import com.hereliesaz.barcodencrypt.acts.ContactActs
 import com.hereliesaz.barcodencrypt.acts.NavActs
 import com.hereliesaz.barcodencrypt.acts.OpenActs
 import com.hereliesaz.barcodencrypt.acts.SessionActs
+import com.hereliesaz.barcodencrypt.acts.TextActs
 import com.hereliesaz.barcodencrypt.crypto.PasswordLock
 import com.hereliesaz.barcodencrypt.crypto.SecureChannel
 import com.hereliesaz.barcodencrypt.ports.AppSettingsStore
@@ -16,6 +17,7 @@ import com.hereliesaz.barcodencrypt.state.ComposeState
 import com.hereliesaz.barcodencrypt.state.ContactsState
 import com.hereliesaz.barcodencrypt.state.OpenState
 import com.hereliesaz.barcodencrypt.state.SessionState
+import com.hereliesaz.barcodencrypt.text.TextActions
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,9 +43,13 @@ class AppModel(
     val compose = ComposeState(channel, contacts, session, clipboard, cpu)
     val open = OpenState(channel, contacts, cpu)
 
+    /** Text that lives in another app: the selection menu and the keyboard act through this. */
+    val text = TextActions(channel, contacts, session, clipboard, cpu)
+
     val nav = NavActs()
     val sessionActs = SessionActs(session)
     val contactActs = ContactActs(contacts)
     val composeActs = ComposeActs(compose, nav)
     val openActs = OpenActs(open, nav)
+    val textActs = TextActs(text)
 }
