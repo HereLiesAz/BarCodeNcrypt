@@ -59,3 +59,11 @@ compose.desktop {
         mainClass = "com.hereliesaz.barcodencrypt.MainKt"
     }
 }
+
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStandardStreams = false
+    }
+}
