@@ -7,8 +7,7 @@ Source: `tasks/audit-2026-12-11.md`. Status: **awaiting approval**.
 - iOS: deferred. Targets: Android + desktop.
 - Toolchain: bump Conveyance first, then consume the release (JitPack).
 - Auth: Firebase and Google sign-in removed. Local lock only.
-- Play build (AAB): no accessibility service. Text-selection menu (`ACTION_PROCESS_TEXT`), share target, optional IME.
-- GitHub build (APK): adds accessibility overlay.
+- Single build, Play-first. No accessibility service, no `SYSTEM_ALERT_WINDOW`, no foreground service. Entry points: text-selection menu (`ACTION_PROCESS_TEXT`), share target, optional IME. APK is the same build.
 - Wire format: new v1 of a redesigned format. No v6 decoder. No data migration. Fresh DB schema (`exportSchema=true`).
 
 ## Phases
@@ -19,10 +18,10 @@ Source: `tasks/audit-2026-12-11.md`. Status: **awaiting approval**.
 - [ ] 3. Format: define the new envelope, versioned, with tests.
 - [ ] 4. Data: Room KMP, SQLCipher replacement (16 KB aligned), exported schema, no Firebase in DB open.
 - [ ] 5. Acts: model the 27-item inventory as Conveyance `Act`/`Gate`/`Outcome`. UI renders from Acts.
-- [ ] 6. Text seam: `TextTarget` interface. `androidMain`: PROCESS_TEXT, share, IME.
-- [ ] 7. GitHub flavor: accessibility service + `TYPE_ACCESSIBILITY_OVERLAY`. Remove `OverlayService`, `SYSTEM_ALERT_WINDOW`, foreground service.
+- [ ] 6. Text seam: `TextTarget` interface. `androidMain`: PROCESS_TEXT, share, IME (the only Android text paths).
+- [ ] 7. Remove accessibility service, autofill service, `OverlayService`, `SYSTEM_ALERT_WINDOW`, foreground service. Play listing and data-safety prep.
 - [ ] 8. Scanner/add-key flow: fix result return and camera lifecycle.
-- [ ] 9. Docs reset (README, CHANGELOG, TODO to match code). CI: build both flavors, tests, lint.
+- [ ] 9. Docs reset (README, CHANGELOG, TODO to match code). CI: build AAB + APK, tests, lint.
 
 ## Review
 
