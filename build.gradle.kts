@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.android.kmp.library) apply false
     alias(libs.plugins.compose.multiplatform) apply false
     alias(libs.plugins.compose.hot.reload) apply false
+    alias(libs.plugins.androidx.room) apply false
 
 }
 val targetCompatibility by extra(JavaVersion.VERSION_17)
