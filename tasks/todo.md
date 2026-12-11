@@ -18,7 +18,7 @@ Source: `tasks/audit-2026-12-11.md`. Status: **awaiting approval**.
 - [ ] 3. Format: define the new envelope, versioned, with tests.
 - [x] 4. Data: Room KMP with the bundled SQLite driver, application-level AES-GCM sealing of sensitive columns (no SQLCipher), exported schema, no Firebase. See `docs/data/storage.md`.
 - [x] 5. Acts: model the 27-item inventory as Conveyance `Act`/`Gate`/`Outcome`. UI renders from Acts.
-- [ ] 6. Text seam: `TextTarget` interface. `androidMain`: PROCESS_TEXT, share, IME (the only Android text paths).
+- [x] 6. Text seam: `TextTarget` interface and `TextActions`/`TextActs` in `commonMain`; `:app`: PROCESS_TEXT, share, IME (the only Android text paths). See `docs/android.md`. Device testing still to do.
 - [x] 7. Legacy `:app` removed: no accessibility service, autofill service, `OverlayService`, `SYSTEM_ALERT_WINDOW`, foreground service, Firebase, Hilt or SQLCipher. `:app` is a thin shell over `:shared` (`docs/android.md`). Persistence wired (`RoomContactBook`, sealed lock and settings). Play listing text and data-safety form are still to be filled in the console.
 - [x] 8. Scanner/add-key flow: `CameraScanner` (CameraX + bundled ML Kit), one result, lifecycle-bound, permission and denied states. Device testing still to do.
 - [ ] 9. Docs reset (README, CHANGELOG, TODO to match code). CI: build AAB + APK, tests, lint.

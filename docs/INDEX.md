@@ -4,9 +4,11 @@ Active documentation for v1.0:
 
 - [`crypto/wire-format.md`](crypto/wire-format.md) — canonical on-wire reference for
   the `~BCEv5~` envelope, including the test vector unit tests assert against.
-- [`acts.md`](acts.md) — the Acts model for the shared UI (Conveyance), the inventory mapping and how it is tested.
+- [`acts.md`](acts.md) — the Acts model for the shared UI (Conveyance), the inventory mapping, the text seam
+  (`TextTarget`, `TextActions`) and how it is tested.
 - [`android.md`](android.md) — the thin `:app` module: manifest and Play rationale, permissions, backup
-  rules, the camera scanner, versioning and how the release workflows build it.
+  rules, the camera scanner, the text entry points (selection menu, share target, optional keyboard),
+  versioning and how the release workflows build it.
 - [`data/storage.md`](data/storage.md) — the `:shared` persistence layer (Room KMP, sealed columns, data key).
 - [`superpowers/plans/2026-05-21-plan-{1..5}-*.md`](superpowers/plans/) — original
   per-plan design documents. The implementation is largely complete; treat these as

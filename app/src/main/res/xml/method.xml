@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An action bar, not a typing keyboard: it encrypts and decrypts the text of the field it sits
+     under, and hands typing back to the previous keyboard. -->
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="com.hereliesaz.barcodencrypt.MainActivity"
+    android:supportsSwitchingToNextInputMethod="true" />

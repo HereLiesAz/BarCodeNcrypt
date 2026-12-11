@@ -15,4 +15,28 @@
     <string name="scan_allow">Allow camera</string>
     <string name="scan_denied_title">Camera is off</string>
     <string name="scan_denied_body">Without the camera you can still type or paste the barcode value. You can also allow the camera for this app in system settings.</string>
+
+    <!-- Entry points beyond the launcher. -->
+    <string name="process_text_label">Encrypt / decrypt with BarCodeNcrypt</string>
+    <string name="share_label">BarCodeNcrypt</string>
+
+    <!-- The optional action-bar keyboard. It is not a typing keyboard, and its name says so. -->
+    <string name="ime_label">BarCodeNcrypt actions (not a typing keyboard)</string>
+    <string name="ime_title">BarCodeNcrypt. This is not a typing keyboard.</string>
+    <string name="ime_ready">Select text, or select nothing to use all of it.</string>
+    <string name="ime_contact">To: %1$s</string>
+    <string name="ime_contact_none">No contact with a key</string>
+    <string name="ime_contact_description">Who to encrypt for. Tap to change.</string>
+    <string name="ime_encrypt">Encrypt</string>
+    <string name="ime_decrypt">Decrypt</string>
+    <string name="ime_undo">Undo</string>
+    <string name="ime_copy">Copy</string>
+    <string name="ime_open_app">Open app</string>
+    <string name="ime_switch">Switch keyboard</string>
+    <string name="ime_opened">Decrypted</string>
+    <string name="ime_from">From %1$s</string>
+    <string name="ime_opens_left">%1$d opens left</string>
+    <string name="ime_no_opens_left">No opens left</string>
+    <string name="ime_refused_password">Not used in password fields. Switch keyboard to type.</string>
+    <string name="ime_refused_no_field">This field takes no text.</string>
 </resources>

@@ -16,13 +16,20 @@ app/
     AppContainer.kt           composition root: crypto, data layer, scanner, AppModel (no DI framework)
     MainActivity.kt           hosts shared App(); FLAG_SECURE; edge to edge; locks on leaving
     AndroidClipboard.kt       Clipboard port; clip marked sensitive on Android 13+
+    text/
+      SecureHostActivity.kt   FLAG_SECURE, edge to edge, locks on leaving (base of the two below)
+      ProcessTextActivity.kt  the text-selection menu entry (ACTION_PROCESS_TEXT)
+      ShareActivity.kt        the share target (ACTION_SEND text/plain)
+      BarcodeInputMethodService.kt  the optional action-bar keyboard
+      InputConnectionTarget.kt      a field's InputConnection as a shared TextTarget
+      ImeFieldPolicy.kt       which fields the keyboard refuses: pure, JVM-tested
     scanner/
       ScanLogic.kt            ScanPlan, ScanDebounce: pure decisions, JVM-tested
       CameraPermissionHost.kt the RequestPermission launcher behind a small interface
       CameraScanner.kt        BarcodeScanner port: one suspend call, one result
       CameraScreen.kt         preview, rationale and denied screens, the frame analyzer
   src/main/res/               black theme (no splash flash), adaptive + monochrome icon, strings
-  src/test/kotlin/...         ScanLogicTest
+  src/test/kotlin/...         ScanLogicTest, ImeFieldPolicyTest
 ~~~
 
 `:shared` exposes Compose (`api`) because `CameraScanner.Surface()` is a composable that `:app`
@@ -38,7 +45,9 @@ its state; the activity attaches and detaches the permission host.
 | `INTERNET`, `ACCESS_NETWORK_STATE` | removed with `tools:node="remove"` | The app has no network code. ML Kit and its transport library declare them for telemetry and model download; the bundled model needs neither. CI fails if `INTERNET` appears in the merged manifest |
 | `allowBackup` | `false` | See Backup below |
 | `usesCleartextTraffic` | `false` | No network |
-| Activities | one, `MainActivity`, the launcher | No services, receivers, providers or overlays of our own |
+| Activities | `MainActivity` (launcher), `ProcessTextActivity` (text-selection menu), `ShareActivity` (share target) | The only ways in. Exported because the system and other apps start them; they carry no data in and return only text |
+| Service | `BarcodeInputMethodService`, bound by the system only (`BIND_INPUT_METHOD`) | The optional action-bar keyboard. Not a typing keyboard; the person enables it themselves |
+| Receivers, providers | none | |
 
 Permissions the app does not and must not request: contacts (contacts are names the user types),
 accessibility, autofill, overlay (`SYSTEM_ALERT_WINDOW`), foreground service, notifications,
@@ -89,6 +98,85 @@ wrapped key, the sealed lock and the settings must not travel. `allowBackup="fal
 
 Results map to the shared `ScanResult` (`Scanned`, `Cancelled`, `PermissionDenied`, `Unavailable`).
 
+## Text entry points
+
+The legacy app encrypted and decrypted in other apps with an accessibility service and a drawn-over
+overlay (`SYSTEM_ALERT_WINDOW`, a foreground service). That is gone and is not coming back: there
+is no accessibility service, no overlay, no foreground service, and the permission list is still
+`CAMERA` alone. Text in other apps is reached in three ways, all started by the person, all
+through the same code in `:shared` (`TextTarget`, `TextActions`, `TextActs`; see
+[`acts.md`](acts.md)).
+
+Why not accessibility: Play restricts the accessibility API to apps that help people with
+disabilities, and an encrypt-anything tool that reads every screen is neither; it would also be the
+most privileged thing on the phone for a feature the three paths below do with no extra permission.
+Each path below sees only the text the person chose to hand over.
+
+### 1. Text-selection menu: "Encrypt / decrypt with BarCodeNcrypt"
+
+Select text in any app that supports it (most do), open the selection menu (often under the three
+dots), choose the entry. There is one entry, because the selection menu is crowded and the content
+can decide:
+
+~~~text
+selected text holds a ~BCE1~ token  ->  Decrypt: the message is shown (copy, or put in place)
+anything else, field is editable    ->  Encrypt: pick a contact, press Encrypt; the token replaces
+                                        the selection and the screen closes (focus returns)
+anything else, selection read-only  ->  Encrypt: the token is shown with Copy (nothing can be written)
+~~~
+
+`ProcessTextPlan.decide(text, readOnly)` makes that choice (`EXTRA_PROCESS_TEXT_READONLY` is the
+flag). The text is handed over as a `StagedTextTarget`; on an encrypt the staged result goes back as
+`EXTRA_PROCESS_TEXT` with `RESULT_OK` and the activity finishes. Decrypting does not write
+anything unless the person presses "Put in place" (editable fields only). If the app is locked the
+shared unlock screen is shown first; the decrypt then runs by itself. The activity is out of
+recents, has no history entry, and is `FLAG_SECURE`. When it leaves the screen the app locks again.
+
+Play: no permission, no data leaves the device, the text is used only for the action chosen and is
+dropped when the screen closes.
+
+### 2. Share target
+
+Share text to "BarCodeNcrypt". A shared token opens the app's Open screen with the token filled in;
+anything else opens Compose with the text filled in (`ShareRouting.decide`). Nothing is opened
+until the person presses Open, so an open is never counted by accident. It uses the app's own
+screens (`App(model, start = ...)`), runs in the sharer's task (Back returns there), and has the
+same lock, secure window and lock-on-leaving as the launcher.
+
+Play: a standard `ACTION_SEND` `text/plain` filter. Nothing is read except the text sent.
+
+### 3. Optional keyboard: "BarCodeNcrypt actions (not a typing keyboard)"
+
+Enable it in system settings (Languages and input, On-screen keyboard), then, when the field you
+want is focused, switch to it from the keyboard switcher. Its label says it is not a typing
+keyboard, and so does the panel. The panel has: the contact to encrypt for (tap to change when
+there are several), Encrypt, Decrypt, Undo (after an encrypt), Copy (after a decrypt), Open app, and
+Switch keyboard (`switchToPreviousInputMethod`, falling back to the system picker below Android 9).
+
+- Encrypt reads the field's selection, else all of its text, and replaces it with the token. Undo
+  puts the original text back while the field still holds the token.
+- Decrypt reads the selection, else the token found in the text, and shows the message in the
+  panel. It never writes plaintext into the field; Copy is the person's choice.
+- Nothing is read from a field until a button is pressed, and nothing about a field is stored.
+  Password fields (text, visible, web and numeric passwords) are refused and their text is never
+  read; a field with no text input is refused; an incognito field (`IME_FLAG_NO_PERSONALIZED_LEARNING`)
+  is served and the contact picked is forgotten when it loses focus (`ImeFieldPolicy`).
+- It runs in the app's process with the app's lock. When the app is locked, first run is not
+  finished, or a key's password is not held, the panel says so and offers "Open app". It never asks
+  for a password.
+- A field larger than 50,000 characters either side of the selection is reported unreadable rather
+  than cut.
+
+Honest limitation: leaving the app locks it (that is the rule for every entry point), and the
+keyboard cannot unlock it. With a lock set the keyboard therefore works only in a stretch where the
+app is unlocked; for most people with a lock the selection menu is the better path. Without a lock
+it works at any time, and key passwords entered once stay in memory for the process.
+
+Play: an input method service is an ordinary, user-enabled component. This one has no network and holds
+nothing about the fields it is attached to. Android shows its own
+"this input method may collect the text you type" notice when it is enabled; the listing should say
+the app reads text only when a button is pressed and sends nothing anywhere.
+
 ## Persistence
 
 See [`data/storage.md`](data/storage.md). `createAndroidDataLayer` builds the Room database
@@ -132,6 +220,14 @@ baseline), then `:app:assembleRelease :app:bundleRelease` and a check of the mer
 permissions.
 
 ## What is not verified by tests
+
+The three text entry points are thin over `:shared` and their decisions are tested (`TextTests`,
+`TextUiTests`, `ImeFieldPolicyTest`), but the Android classes themselves are only compiled and
+linted: `ProcessTextActivity`, `ShareActivity`, `BarcodeInputMethodService` and
+`InputConnectionTarget` need a device to prove the system really starts them with the extras
+assumed, that `getTextBeforeCursor` and `setSelection` behave as assumed in other apps' editors,
+that `EXTRA_PROCESS_TEXT` replaces the selection in the common editors, and how the keyboard looks.
+
 
 The camera path (CameraX binding, ML Kit, the permission prompt, torch) needs a device or emulator
 with a camera and is not exercised by CI. It is kept thin: the decisions are in `ScanLogic.kt` and

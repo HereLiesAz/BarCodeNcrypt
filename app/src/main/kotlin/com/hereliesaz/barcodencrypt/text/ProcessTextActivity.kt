@@ -1,0 +1,77 @@
+package com.hereliesaz.barcodencrypt.text
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.snapshotFlow
+import com.hereliesaz.barcodencrypt.TextApp
+import com.hereliesaz.barcodencrypt.state.SessionState
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/**
+ * The entry behind the text-selection menu (`ACTION_PROCESS_TEXT`). One menu entry; the content
+ * decides: a selection holding a BarCodeNcrypt token is opened and shown, anything else is sealed
+ * for a contact. When the field is editable the result goes back through `EXTRA_PROCESS_TEXT` and
+ * the screen closes, so focus returns to the caller. When the selection is read-only (a web page,
+ * a received message) nothing can be written back: decrypting shows the message, encrypting offers
+ * the token to copy.
+ *
+ * All the rules are in `:shared` ([com.hereliesaz.barcodencrypt.text.TextActions]); this class
+ * reads the intent, hands the text over as a [StagedTextTarget] and delivers what comes back.
+ */
+class ProcessTextActivity : SecureHostActivity() {
+    private var staged: StagedTextTarget? = null
+    private val scope = MainScope()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val text = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+        val readOnly = intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
+        val plan = ProcessTextPlan.decide(text, readOnly)
+        if (text == null || plan == ProcessAction.None) {
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
+        val target = StagedTextTarget(text, editable = !readOnly)
+        staged = target
+        val model = container.model
+
+        // Hosting recreations would start from the original text again, so the manifest asks to
+        // handle them; a recreation after process death starts over with the system's copy.
+        scope.launch {
+            model.text.attach(target)
+            if (plan == ProcessAction.Decrypt) {
+                // Choosing "decrypt" is the person's say; wait for the unlock if there is one.
+                snapshotFlow { model.session.phase }.first { it == SessionState.Phase.Ready }
+                model.text.decrypt()
+            }
+        }
+        setContent {
+            Host {
+                TextApp(
+                    model,
+                    reducedMotion = if (animationsOff()) true else null,
+                    onResult = { result ->
+                        if (ProcessTextPlan.delivers(result)) deliver(target)
+                    },
+                )
+            }
+        }
+    }
+
+    /** Hands the staged text back to the field and closes. */
+    private fun deliver(target: StagedTextTarget) {
+        setResult(RESULT_OK, Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, target.current))
+        finish()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        if (staged != null) container.model.text.detach()
+        super.onDestroy()
+    }
+}

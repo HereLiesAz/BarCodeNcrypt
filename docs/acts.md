@@ -43,14 +43,14 @@ The crypto package is reached only through `SecureChannel` and `PasswordLock`. H
 
 | Audit | Act(s) |
 |---|---|
-| 1 Decrypt | `message.open` (in-app paste). In-place decrypt arrives with the text seam (phase 6). |
-| 2 Encrypt in place | phase 6 |
+| 1 Decrypt | `message.open` (in-app paste); `text.decrypt` for text in another app (selection menu, keyboard) |
+| 2 Encrypt in place | `text.encrypt`, with inverse `text.restore` |
 | 3, 4, 27 Compose, copy, options | `message.encrypt`, `message.copy`, `compose.to.*`, `compose.ttl.*`, `compose.opens.*`; defaults in settings |
 | 5-8 Scan, add key | `key.scan`, `key.scan.password`, `key.save`; sequences are gone, a password is typed or scanned |
 | 9 Delete key | `key.delete.*` with inverse `key.restore.*` |
 | 10 Reset counter | removed: the open count is enforced by the channel, not edited |
 | 11, 12 Contacts | `contact.add`, `contact.rename`, `contact.delete.*` with inverse `contact.restore.*` |
-| 13 App association | not modelled (belongs to the text seam) |
+| 13 App association | removed: with no accessibility service there is no per-app state; the person chooses the entry point |
 | 14, 15, 21, 25, 26 | removed (key exchange, password fill, Google sign-in, autofill, Try It) |
 | 16-20 | permissions are resolved inside the platform seam (`ScanResult.PermissionDenied`) |
 | 22-24 Lock | `onboarding.lock`, `onboarding.decline`, `lock.unlock`, `settings.lock.set/change/remove/now` |
@@ -89,12 +89,52 @@ draw its own surface (`Surface()`), which `App` places above everything. Desktop
 - `conveyance-auditor` is not run in CI: it is JVM-only and calls an LLM, which needs an API key
   and costs money per run. The in-process `Conscience` check above is what runs.
 
+## The text seam
+
+`TextTarget` (`text/TextTarget.kt`) is "a piece of text somewhere else": `editable`, `read()` (text
+and selection, or null when unreadable) and `replace(start, end, with)`. The platform implements
+it: `StagedTextTarget` (the selection menu hands over a string and takes one back),
+`InputConnectionTarget` (the keyboard), and a fake in the tests. `TextActions` is the holder: it
+works on the selection, else all of the text, re-reads the target before every operation, and
+answers with a `TextResult` that is always honest. `TextActs` holds the Acts. It is separate from
+`ComposeState`/`OpenState`, so a draft being written in the app is never disturbed.
+
+| Act | Verb | Gates (all at always-composed elements) | Inverse |
+|---|---|---|---|
+| `text.encrypt` | alter `text.selection/content` | `text.recipient` at recipients, `text.present` and `text.keypassword` at the source | `text.restore` |
+| `text.restore` | alter `text.selection/content` | `text.restorable` (something was written and is still there) at the source | |
+| `text.decrypt` | reveal the reading area | `text.token` (a token is in the text) at the source | `text.hide` |
+| `text.replace` | alter `text.selection/content` (plaintext over the token) | `text.revealed` at the reading area | `text.restore` |
+| `text.copy.sealed`, `text.copy.plain` | send, `crossesNetwork = false` | `text.sealed` / `text.revealed.copy` | |
+| `text.to.<id>`, `text.ttl.*`, `text.opens.*` | alter the draft | | |
+
+No confirmation dialogs: encrypting in place is undoable, not confirmed. Undo refuses (and says
+`CannotRestore`) when the text there is no longer what was written, so it never overwrites an edit.
+
+| TextResult | Words | Refusal |
+|---|---|---|
+| `Encrypted` | Encrypted | (settles) |
+| `Opened` | the message, sender, opens left | (settles) |
+| `Unopened(NotAMessage / Expired / Exhausted / NoMatch)` | as the Open screen | Invalid / Expired / Denied / Denied |
+| `Replaced`, `Restored`, `Copied` | said | (settle) |
+| `NotEditable(token)` | cannot be changed; copy the token | settles when a token was sealed, else Denied |
+| `AppLocked`, `SetupNeeded` | open the app | Denied |
+| `NoKeys`, `NoRecipient`, `NothingSelected` | said | Invalid |
+| `KeyPasswordRequired` | the key needs its password | Denied |
+| `Unreadable`, `Failed` | text or stored keys could not be read | Interrupted |
+| `CannotRestore` | the text has changed | Conflicted |
+
+`TokenFinder` finds the token: a selection that is a token is taken whole (line breaks tolerated);
+otherwise the first `~BCE1~` and the URL-safe base64 after it. `ProcessTextPlan` and `ShareRouting`
+choose the action for the selection menu and the share target. `TextApp` and `TextScreen` render
+the Acts for the selection menu, unlocking first when needed; the share target reuses `App`.
+
 ## Known gaps
 
 - Elements are not yet declared with four jobs; Conscience reports idle-worker warnings.
 - Conveyance's compose binding does not yet emit its own accessibility semantics beyond Offer's;
   fields carry content descriptions and Acts carry roles and state descriptions.
-- The plaintext screen has no `FLAG_SECURE` equivalent yet (Android window flag, phase 6).
+- `FLAG_SECURE` is set by every Android activity and the keyboard window (`docs/android.md`); desktop has no equivalent.
 - No attempt limiter on the unlock screen beyond Argon2 cost.
 
 ## Conscience and stacked places
