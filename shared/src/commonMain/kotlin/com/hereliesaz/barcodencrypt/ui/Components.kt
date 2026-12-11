@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -73,6 +75,8 @@ fun ActScope.ActFace(label: String, tag: String, modifier: Modifier = Modifier, 
             .testTag(tag)
             .alpha(if (blocked) 0.6f else 1f)
             .heightIn(min = 48.dp)
+            // The state mark spans the label, not the row: otherwise a face takes all the width.
+            .width(IntrinsicSize.Max)
             .then(
                 when {
                     inverted -> Modifier.background(Ink.Bone)
