@@ -1,0 +1,28 @@
+# Redesign plan
+
+Source: `tasks/audit-2026-12-11.md`. Status: **awaiting approval**.
+
+## Decisions
+
+- iOS: deferred. Targets: Android + desktop.
+- Toolchain: bump Conveyance first, then consume the release (JitPack).
+- Auth: Firebase and Google sign-in removed. Local lock only.
+- Single build, Play-first. No accessibility service, no `SYSTEM_ALERT_WINDOW`, no foreground service. Entry points: text-selection menu (`ACTION_PROCESS_TEXT`), share target, optional IME. APK is the same build.
+- Wire format: new v1 of a redesigned format. No v6 decoder. No data migration. Fresh DB schema (`exportSchema=true`).
+
+## Phases
+
+- [ ] 0. Conveyance: attach repo, bump Kotlin/CMP/AGP/Gradle, release, tag. (Needs write access.)
+- [ ] 1. Skeleton: `shared` KMP module (android, desktop) + thin `androidApp`. Pins from Conveyance. Hot Reload on desktop.
+- [ ] 2. Crypto core (commonMain): real ratchet keyed per session, serialized state, enforced `openCountMax`, salted KDF for the lock. Property and regression tests first.
+- [ ] 3. Format: define the new envelope, versioned, with tests.
+- [ ] 4. Data: Room KMP, SQLCipher replacement (16 KB aligned), exported schema, no Firebase in DB open.
+- [ ] 5. Acts: model the 27-item inventory as Conveyance `Act`/`Gate`/`Outcome`. UI renders from Acts.
+- [ ] 6. Text seam: `TextTarget` interface. `androidMain`: PROCESS_TEXT, share, IME (the only Android text paths).
+- [ ] 7. Remove accessibility service, autofill service, `OverlayService`, `SYSTEM_ALERT_WINDOW`, foreground service. Play listing and data-safety prep.
+- [ ] 8. Scanner/add-key flow: fix result return and camera lifecycle.
+- [ ] 9. Docs reset (README, CHANGELOG, TODO to match code). CI: build AAB + APK, tests, lint.
+
+## Review
+
+(empty)
