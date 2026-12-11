@@ -5,6 +5,7 @@
 # Local by design:  .github/workflows/ci.yml (CI runs here; reported through ci-report)
 requested:
   - android-github-release
+  - android-play-release
 
 new_workflow_request:
   name: ""
