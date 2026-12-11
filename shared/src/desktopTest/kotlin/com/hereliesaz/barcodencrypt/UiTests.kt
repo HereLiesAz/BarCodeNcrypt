@@ -30,7 +30,16 @@ class UiTests {
     private fun ComposeUiTest.exists(tag: String) =
         onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
-    private fun ComposeUiTest.await(tag: String) = waitUntil(timeoutMillis = 10_000) { exists(tag) }
+    private fun ComposeUiTest.await(tag: String) {
+        try {
+            waitUntil(timeoutMillis = 10_000) { exists(tag) }
+        } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
+            val tags = onAllNodes(
+                androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.TestTag),
+            ).fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] }
+            throw AssertionError("never saw '$tag'; tags present: $tags")
+        }
+    }
 
     private fun ComposeUiTest.tap(tag: String) {
         await(tag)
