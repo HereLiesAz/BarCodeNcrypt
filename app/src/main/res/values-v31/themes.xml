@@ -9,8 +9,8 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:enforceNavigationBarContrast">false</item>
         <item name="android:enforceStatusBarContrast">false</item>
-        <!-- The system splash is the same black, with the bars of the icon, so there is no flash. -->
+        <!-- The system splash is black with the app icon, so there is no flash. -->
         <item name="android:windowSplashScreenBackground">@color/ink_black</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
     </style>
 </resources>
