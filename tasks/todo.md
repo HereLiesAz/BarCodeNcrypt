@@ -53,3 +53,15 @@ Unverified, and stated as such in the docs:
 Found while writing the docs (code, not changed here): the Argon2 test named for RFC 9106 does not
 check the RFC digest; the TTL check on a first open runs before the token is authenticated, so a
 tampered token can read as Expired.
+
+### Unlock timeout (opt-in)
+
+`SessionState` owns one unlock window: `hostStarted`/`hostStopped` (counted, so two entry points
+cannot race), a deadline on a `MonotonicClock`, `phase` that enforces the deadline on every read, a
+`DeadlineTimer` that only prompts, and a generation that retires stale timers. Leaving with a
+timeout scrubs plaintext (`AppModel.scrubPlaintext`) and keeps the key passwords until the deadline;
+Off, no lock, screen off, lock now, a lock change and unreadable storage lock at once. Tested on the
+JVM with a fake clock and timer (`UnlockTimeoutTests`) plus a settings UI test with the Conscience
+audit. Not run on a device: activity order across entry points, the screen-off receiver, deep sleep,
+the keyboard inside the window. Judgment call: changing the lock in the foreground keeps the
+session (the person just proved the old password); a change while a window is open locks.

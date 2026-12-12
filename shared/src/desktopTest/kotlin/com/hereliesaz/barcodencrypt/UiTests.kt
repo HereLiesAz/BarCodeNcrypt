@@ -174,6 +174,26 @@ class UiTests {
     }
 
     @Test
+    fun `settings offers the unlock timeout, saves the choice, and has no proven defects`() = runComposeUiTest {
+        val registry = ElementRegistry()
+        withHarness { h, _ ->
+            h.settingsStore.settings = AppSettings(onboarded = true)
+            show(h, registry)
+            tap("nav.settings")
+            await("settings.unlock.Off")
+            waitForIdle()
+            assertNoErrors(registry, "settings")
+
+            tap("settings.unlock.Five")
+            waitForIdle()
+            assertTrue(h.settingsStore.settings.unlockTimeout == com.hereliesaz.barcodencrypt.ports.UnlockTimeout.Five)
+            tap("settings.unlock.Off")
+            waitForIdle()
+            assertTrue(h.settingsStore.settings.unlockTimeout == com.hereliesaz.barcodencrypt.ports.UnlockTimeout.Off)
+        }
+    }
+
+    @Test
     fun `a pasted message opens and a stranger's text is named as such`() = runComposeUiTest {
         val clock = TestCrypto()
         withHarness(clock) { bob, scope ->

@@ -12,9 +12,9 @@ app/
   proguard-rules.pro          R8 rules (libraries ship their own; little is needed here)
   src/main/AndroidManifest.xml
   src/main/kotlin/com/hereliesaz/barcodencrypt/
-    BarcodeApplication.kt     holds the container for the life of the process
+    BarcodeApplication.kt     holds the container for the life of the process; locks on screen off
     AppContainer.kt           composition root: crypto, data layer, scanner, AppModel (no DI framework)
-    MainActivity.kt           hosts shared App(); FLAG_SECURE; edge to edge; locks on leaving
+    MainActivity.kt           hosts shared App(); FLAG_SECURE; edge to edge; reports leaving to the session
     AndroidClipboard.kt       Clipboard port; clip marked sensitive on Android 13+
     text/
       SecureHostActivity.kt   FLAG_SECURE, edge to edge, locks on leaving (base of the two below)
@@ -64,8 +64,9 @@ When system animations are removed (animator scale 0) it passes `reducedMotion =
 otherwise the person's own setting applies.
 
 When the activity stops (and it is not a configuration change) the scan in progress is cancelled
-and `session.lockNow()` runs. That puts the lock screen back (if a lock is set) and drops every
-key password held in memory.
+and the session is told (`hostStopped`). With the unlock timeout Off (the default) the last host to
+stop scrubs memory and puts the lock screen back at once, which drops every key password held in
+memory. With a timeout set, see "Unlock timeout" below.
 
 ## Backup
 
@@ -170,10 +171,13 @@ Switch keyboard (`switchToPreviousInputMethod`, falling back to the system picke
 - A field larger than 50,000 characters either side of the selection is reported unreadable rather
   than cut.
 
-Honest limitation: leaving the app locks it (that is the rule for every entry point), and the
-keyboard cannot unlock it. With a lock set the keyboard therefore works only in a stretch where the
-app is unlocked; for most people with a lock the selection menu is the better path. Without a lock
-it works at any time, and key passwords entered once stay in memory for the process.
+Honest limitation: the keyboard cannot unlock the app and never asks for a password. By default
+(unlock timeout Off) leaving the app locks it, so with a lock set the keyboard works only while the
+app happens to be unlocked and in front; the selection menu is then the better path. With the
+opt-in unlock timeout (Settings, "Stay unlocked after leaving") the app stays unlocked for 1, 5 or
+15 minutes after you leave it, and the keyboard works inside that window. Without a lock it works
+at any time, and key passwords entered once stay in memory for the process. When locked, the panel
+says how to unlock and that the timeout setting exists.
 
 Play: an input method service is an ordinary, user-enabled component. This one has no network and holds
 nothing about the fields it is attached to. Android shows its own
@@ -226,7 +230,8 @@ returns Unavailable rather than hanging.
 
 ## Memory and locking
 
-Leaving the screen (any `SecureHostActivity.onStop`, not a rotation) runs `AppModel.scrub()`:
+Leaving the screen (the last started `SecureHostActivity` to stop, not a rotation) runs
+`AppModel.scrub()` when the unlock timeout is Off or there is no lock:
 key passwords, the compose draft and its sealed output, the open screen's input and opened text,
 every text target (the selection menu's and the keyboard's own), the contacts' undo snapshots (they
 hold barcode values and passwords) and key drafts. Then the lock is put back when there is one.
@@ -234,6 +239,75 @@ The keyboard (`BarcodeInputMethodService`) has its own `TextActions` from `AppMo
 so it cannot detach the selection menu's target, and it does not show an opened message while the
 app is locked. Barcode values of stored keys stay in memory for the life of the process (they are
 needed to open any message); the lock gates their use, it does not erase them.
+
+## Unlock timeout
+
+An opt-in setting, Settings, "Stay unlocked after leaving": Off (the default), 1, 5 or 15 minutes.
+The rules live in `SessionState` (plain Kotlin, tested on the JVM in `UnlockTimeoutTests`); the
+Android classes only report events to it.
+
+~~~text
+Off (default)  last host stops   -> scrub everything, lock at once
+timeout set    last host stops   -> scrub plaintext now; keep "unlocked" and the key passwords;
+                                    open a window of N minutes from this moment
+               host starts       -> window cancelled, still unlocked
+               deadline reached  -> full scrub (key passwords too) and lock
+always, at once: Lock now, screen off, changing or removing the lock, storage reset, unreadable
+                 storage; and a process that dies is locked when it starts again
+~~~
+
+- **What is scrubbed at leaving, what is kept.** At leaving, with a timeout set: drafts, the compose
+  text and its output, the opened and revealed text, every text target (selection menu and
+  keyboard), the undo snapshots of deleted contacts and keys, the key and password drafts. Kept
+  until the deadline: the "unlocked" state and the in-memory key passwords, so the keyboard and the
+  selection menu can still encrypt and decrypt for keys whose password was entered earlier.
+  Clipboard auto-clear is unchanged (30 seconds, only if the clip is still ours).
+- **The deadline is fixed.** It is measured from the moment the last host stops. Using the keyboard
+  or the selection menu inside the window does not extend it: predictable beats clever here.
+- **One source of truth.** `SessionState` holds the only deadline. `phase` is evaluated against it on
+  every read, and the full lock (scrub, key passwords, `Locked`) happens at that read if the
+  deadline has passed, so no code path (the app, the selection menu, the share target, the keyboard,
+  a timer that was late) can see `Ready` after it. A scheduled timer is only a prompt so the lock
+  happens even if nobody reads.
+- **Not bypassable.** The clock is monotonic (`SystemClock.elapsedRealtime` on Android, which keeps
+  counting in deep sleep and ignores the wall clock; the platform's monotonic time source
+  elsewhere), so setting the date or time changes nothing. A clock reading earlier than the start
+  fails closed (locked). Rotation does not count as leaving. Several entry points are counted:
+  only the last one to stop opens the window, and any start cancels it, so share-to-app or app to
+  selection menu cannot open a window while one is in front. Every arm and cancel bumps a
+  generation; a timer that was queued before a cancel, a lock or an unlock does nothing when it
+  fires, so it cannot lock a newer unlock early or restart an old window.
+- **Never persisted.** The deadline and the unlocked state live only in memory. Only the person's
+  choice is stored (in the sealed settings; an unknown or missing value reads as Off, never as a
+  longer window). A killed process starts locked.
+- **Screen off** is a broadcast that cannot be declared in the manifest, so `BarcodeApplication`
+  registers a receiver for `ACTION_SCREEN_OFF` for the life of the process (not exported; no new
+  permission) and calls `session.screenOff()`. Android never calls `onTerminate` on a device; the
+  receiver goes away with the process, and `onTerminate` unregisters it where it is called.
+- **Changing the lock** while a window is open (only a racing caller can) ends the window with a
+  full lock. In the foreground the person has just proved the old password and stays where they
+  are.
+
+### Threat tradeoff
+
+During an open window the phone is unlocked as far as this app goes: anyone who can bring the app
+to the front (or reach the keyboard or selection menu) in that window can read messages for keys
+whose password is held, encrypt as the person, and use any key without a password, with no prompt.
+Key passwords sit in this process's memory for the whole window instead of vanishing the moment the
+app leaves. An attacker who can read the process's memory (a rooted or compromised device) gets
+them for longer. Plaintext on screen is gone as soon as the app leaves; only passwords and the
+unlocked flag outlive that.
+
+Why this is acceptable, opt-in: the device's own screen lock still stands between a stranger and
+the app (and the screen-off rule re-locks the moment the phone is put down), the window is bounded,
+and the only alternative that makes the keyboard usable is to have no lock at all.
+
+Why 15 minutes is the cap: it is long enough to cover a conversation (read, reply, read) and short
+enough that a forgotten phone does not stay open for an afternoon. There is no "until restart" or
+"forever" choice and no free-form value; a larger number would need a new decision recorded here.
+
+Off is the default and stays the default: nothing changes for anyone who does not turn it on, and
+anyone who wants the strongest behaviour keeps it. Nothing new is requested from Android.
 
 ## Release builds
 
@@ -273,6 +347,12 @@ baseline), then `:app:assembleRelease :app:bundleRelease` and a check of the mer
 permissions.
 
 ## What is not verified by tests
+
+The unlock window's rules are tested on the JVM with a fake monotonic clock and timer; what is not
+exercised is the Android wiring: that `onStart` and `onStop` arrive in the order assumed across
+two of the app's activities, that the screen-off broadcast reaches the registered receiver and
+locks before the keyboard is used, that `elapsedRealtime` behaves across deep sleep, and that the
+queued timer runs on the main looper while the app is in the background. They need a device.
 
 The three text entry points are thin over `:shared` and their decisions are tested (`TextTests`,
 `TextUiTests`, `ImeFieldPolicyTest`), but the Android classes themselves are only compiled and

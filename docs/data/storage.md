@@ -111,6 +111,10 @@ device. Do not describe the whole database as encrypted.
   atomically and flushed (`fsync`) before the move. A blob that exists but is empty or fails to open
   is reported as `StorageCorruptException`, never read as "no lock" or "first run": this holds for
   the settings too, because defaults say "not set up", which would walk past a stored lock.
+  The settings file is a list of `name=value` lines. A value that is missing or not recognised
+  reads as its default, so a file written before a setting existed still loads. The unlock timeout
+  (`unlockTimeout=Off|One|Five|Fifteen`) is stored as the person's choice only; the deadline of an
+  open unlock window and the fact that the app is unlocked are never written anywhere.
 
 ## Use
 

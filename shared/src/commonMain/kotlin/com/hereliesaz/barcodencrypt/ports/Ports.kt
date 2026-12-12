@@ -3,8 +3,12 @@ package com.hereliesaz.barcodencrypt.ports
 import androidx.compose.runtime.Composable
 import com.hereliesaz.barcodencrypt.crypto.LockRecord
 import com.hereliesaz.barcodencrypt.crypto.Pairing
+import kotlin.time.TimeSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 
 /*
  * The small interfaces the UI layer depends on. The data layer (phase 4) and each platform
@@ -100,11 +104,65 @@ enum class OpensChoice(val label: String, val count: Int?) {
     Ten("10 times", 10),
 }
 
+/**
+ * How long the session stays unlocked after the app leaves the foreground. [Off] (the default)
+ * locks as soon as it leaves. The longest window is [Fifteen]; there is no larger value, and a
+ * stored value that is not one of these reads as [Off], never as a longer one.
+ */
+enum class UnlockTimeout(val label: String, val minutes: Int) {
+    Off("Off", 0),
+    One("1 minute", 1),
+    Five("5 minutes", 5),
+    Fifteen("15 minutes", 15),
+    ;
+
+    val windowMs: Long get() = minutes * 60_000L
+}
+
+/**
+ * A clock that only moves forward and ignores the wall clock, so setting the date or time cannot
+ * shorten or lengthen an unlock window. Millisecond readings are only meaningful as differences.
+ * Android reads `SystemClock.elapsedRealtime` (which keeps counting in deep sleep); the default
+ * here is the platform's monotonic time source.
+ */
+fun interface MonotonicClock {
+    fun nowMillis(): Long
+
+    companion object {
+        val System: MonotonicClock = run {
+            val origin = TimeSource.Monotonic.markNow()
+            MonotonicClock { origin.elapsedNow().inWholeMilliseconds }
+        }
+    }
+}
+
+/** Runs something once after a delay. [after] returns the function that cancels it. */
+fun interface DeadlineTimer {
+    fun after(delayMs: Long, action: () -> Unit): () -> Unit
+
+    companion object {
+        /** Never fires; the lazy check on every read of the session phase still applies. */
+        val None: DeadlineTimer = DeadlineTimer { _, _ -> { } }
+    }
+}
+
+/** A [DeadlineTimer] on a coroutine scope. */
+class ScopeTimer(private val scope: CoroutineScope) : DeadlineTimer {
+    override fun after(delayMs: Long, action: () -> Unit): () -> Unit {
+        val job = scope.launch {
+            delay(delayMs)
+            action()
+        }
+        return { job.cancel() }
+    }
+}
+
 data class AppSettings(
     val onboarded: Boolean = false,
     val ttl: TtlChoice = TtlChoice.Forever,
     val opens: OpensChoice = OpensChoice.Unlimited,
     val reduceMotion: Boolean = false,
+    val unlockTimeout: UnlockTimeout = UnlockTimeout.Off,
 )
 
 interface AppSettingsStore {

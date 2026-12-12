@@ -12,7 +12,10 @@ import com.hereliesaz.barcodencrypt.ports.AppSettingsStore
 import com.hereliesaz.barcodencrypt.ports.BarcodeScanner
 import com.hereliesaz.barcodencrypt.ports.Clipboard
 import com.hereliesaz.barcodencrypt.ports.ContactBook
+import com.hereliesaz.barcodencrypt.ports.DeadlineTimer
 import com.hereliesaz.barcodencrypt.ports.LockStore
+import com.hereliesaz.barcodencrypt.ports.MonotonicClock
+import com.hereliesaz.barcodencrypt.ports.ScopeTimer
 import com.hereliesaz.barcodencrypt.ports.StorageReset
 import com.hereliesaz.barcodencrypt.state.ComposeState
 import com.hereliesaz.barcodencrypt.state.ContactsState
@@ -42,9 +45,11 @@ class AppModel(
     private val cpu: CoroutineDispatcher = Dispatchers.Default,
     reset: StorageReset = StorageReset { },
     startupFault: Boolean = false,
+    clock: MonotonicClock = MonotonicClock.System,
+    timer: DeadlineTimer = ScopeTimer(scope),
 ) {
     // Locking scrubs every holder of plaintext, key passwords and undo snapshots.
-    val session = SessionState(lockStore, settingsStore, lock, cpu, onLocked = { clearClipboard -> scrub(); if (clearClipboard) clipboard.clearSensitive() }, reset = reset, startupFault = startupFault)
+    val session = SessionState(lockStore, settingsStore, lock, cpu, onLocked = { clearClipboard -> scrub(); if (clearClipboard) clipboard.clearSensitive() }, reset = reset, startupFault = startupFault, clock = clock, timer = timer, onBackgrounded = { scrubPlaintext() })
     val contacts = ContactsState(scope, book, scanner)
     val compose = ComposeState(channel, contacts, session, clipboard, cpu)
     val open = OpenState(channel, contacts, cpu)
@@ -82,6 +87,16 @@ class AppModel(
     fun scrub() {
         keys.forgetPasswords()
         contacts.scrub()
+        scrubPlaintext()
+    }
+
+    /**
+     * Everything [scrub] drops except the key passwords: drafts, the compose output, opened and
+     * revealed text, every text target, undo snapshots. Run when the app leaves the screen into an
+     * unlock window; the passwords go at the deadline, with the full [scrub].
+     */
+    fun scrubPlaintext() {
+        contacts.scrubDrafts()
         compose.clear()
         open.scrub()
         text.detach()

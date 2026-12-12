@@ -30,6 +30,7 @@ import com.hereliesaz.barcodencrypt.AppModel
 import com.hereliesaz.barcodencrypt.acts.Ids
 import com.hereliesaz.barcodencrypt.ports.OpensChoice
 import com.hereliesaz.barcodencrypt.ports.TtlChoice
+import com.hereliesaz.barcodencrypt.ports.UnlockTimeout
 import com.hereliesaz.barcodencrypt.state.OpenView
 import com.hereliesaz.conveyance.ElementId
 import com.hereliesaz.conveyance.SubjectId
@@ -278,6 +279,13 @@ fun SettingsScreen(m: AppModel) {
         Box(Modifier.padding(top = 12.dp).element(Ids.SettingsMotion)) {
             ActControl(m.sessionActs.motion, "Reduced motion", "settings.motion", selected = s.settings.reduceMotion)
         }
+        BasicText("Stay unlocked after leaving", style = Type.Quiet, modifier = Modifier.padding(top = 12.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()).element(Ids.SettingsUnlock)) {
+            UnlockTimeout.entries.forEach { choice ->
+                ActControl(m.sessionActs.unlockTimeout(choice), choice.label, "settings.unlock.${choice.name}", selected = s.settings.unlockTimeout == choice)
+            }
+        }
+        BasicText("With a lock set. Off locks the moment you leave.", style = Type.Quiet)
         BasicText("Lock", style = Type.Quiet, modifier = Modifier.padding(top = 24.dp))
         Column(Modifier.fillMaxWidth().element(Ids.SettingsLock)) {
             if (s.hasLock) {

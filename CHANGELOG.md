@@ -5,6 +5,15 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in unlock timeout (Settings, "Stay unlocked after leaving": Off, 1, 5 or 15 minutes; Off is
+  the default). With a lock set, leaving the app scrubs plaintext at once but keeps the session
+  unlocked, and the key passwords in memory, until a fixed deadline measured on a monotonic clock;
+  the keyboard and the selection menu work inside that window. Lock now, screen off, changing the
+  lock, a storage reset and unreadable storage always lock at once, and a new process is always
+  locked. The threat tradeoff is written in `docs/android.md`.
+
 ### Changed
 
 - Audit fixes: text actions are single-flight and abort if the field changes; opened messages are

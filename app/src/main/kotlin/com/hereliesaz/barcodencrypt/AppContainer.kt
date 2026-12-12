@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import com.hereliesaz.barcodencrypt.crypto.Argon2Params
 import com.hereliesaz.barcodencrypt.crypto.JvmCryptoProvider
 import com.hereliesaz.barcodencrypt.crypto.PasswordLock
@@ -15,6 +16,7 @@ import com.hereliesaz.barcodencrypt.data.wipeAndroidData
 import com.hereliesaz.barcodencrypt.ports.InMemoryContactBook
 import com.hereliesaz.barcodencrypt.ports.InMemoryLockStore
 import com.hereliesaz.barcodencrypt.ports.InMemorySettingsStore
+import com.hereliesaz.barcodencrypt.ports.MonotonicClock
 import com.hereliesaz.barcodencrypt.ports.StorageReset
 import com.hereliesaz.barcodencrypt.scanner.CameraScanner
 import com.hereliesaz.barcodencrypt.ui.ManualEntryScanner
@@ -48,6 +50,10 @@ class AppContainer(context: Context) {
         null
     }
 
+    // Counts in deep sleep and ignores the wall clock, so the unlock window cannot be moved by
+    // changing the date or by the device sleeping.
+    private val clock = MonotonicClock { SystemClock.elapsedRealtime() }
+
     val scanner = CameraScanner(appContext, ManualEntryScanner())
 
     private val reset = StorageReset {
@@ -71,6 +77,7 @@ class AppContainer(context: Context) {
             scanner = scanner,
             clipboard = AndroidClipboard(appContext),
             reset = reset,
+            clock = clock,
         )
     } else {
         AppModel(
@@ -84,6 +91,7 @@ class AppContainer(context: Context) {
             clipboard = AndroidClipboard(appContext),
             reset = reset,
             startupFault = true,
+            clock = clock,
         )
     }
 
