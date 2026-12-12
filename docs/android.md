@@ -43,15 +43,24 @@ its state; the activity attaches and detaches the permission host.
 | `CAMERA` | declared; asked at the moment of scanning | Reading a barcode is the point of the app |
 | `uses-feature` camera, autofocus | `required="false"` | Without a camera the value can be typed or pasted |
 | `INTERNET`, `ACCESS_NETWORK_STATE` | removed with `tools:node="remove"` | The app has no network code. ML Kit and its transport library declare them for telemetry and model download; the bundled model needs neither. CI fails if `INTERNET` appears in the merged manifest |
+| `SYSTEM_ALERT_WINDOW` | declared; granted by the person on the "Display over other apps" system page | Draws decoded text over other apps. Opt-in (Settings, On-screen decrypting). See that section |
+| `POST_NOTIFICATIONS` | declared; asked for from Settings when the notification source is turned on | The notification source posts its own notification |
 | `allowBackup` | `false` | See Backup below |
 | `usesCleartextTraffic` | `false` | No network |
 | Activities | `MainActivity` (launcher), `ProcessTextActivity` (text-selection menu), `ShareActivity` (share target) | The only ways in. Exported because the system and other apps start them; they carry no data in and return only text |
+| Activity | `OverlayActivity`, not exported | A see-through screen that shows the app's unlock screen when locked, then the decoded panels. Only the app starts it |
 | Service | `BarcodeInputMethodService`, bound by the system only (`BIND_INPUT_METHOD`) | The optional action-bar keyboard. Not a typing keyboard; the person enables it themselves |
-| Receivers, providers | none | |
+| Service | `AssistService` and `AssistSessionService`, bound by the system only (`BIND_VOICE_INTERACTION`) | The digital-assistant slot, used to receive the screen's text. No audio |
+| Service | `NotificationWatcher`, bound by the system only (`BIND_NOTIFICATION_LISTENER_SERVICE`) | Notification access, opt-in |
+| Receivers, providers | none declared. The screen-off receiver is registered in code | |
+
+The permission list is closed and checked in CI by `scripts/check-manifest-permissions.py` (with
+its own unit tests): `CAMERA`, `SYSTEM_ALERT_WINDOW`, `POST_NOTIFICATIONS`, and the app's own
+signature permission AndroidX adds. `INTERNET` or any other permission fails the build.
 
 Permissions the app does not and must not request: contacts (contacts are names the user types),
-accessibility, autofill, overlay (`SYSTEM_ALERT_WINDOW`), foreground service, notifications,
-network.
+accessibility (no `AccessibilityService`, no accessibility API, no autofill service), foreground
+service, microphone, network.
 
 Play data safety: no data collected, shared or sent; the camera frames are processed on device and
 never stored. There is one build; the APK and the bundle are the same app.
@@ -108,9 +117,9 @@ Results map to the shared `ScanResult` (`Scanned`, `Cancelled`, `PermissionDenie
 ## Text entry points
 
 The legacy app encrypted and decrypted in other apps with an accessibility service and a drawn-over
-overlay (`SYSTEM_ALERT_WINDOW`, a foreground service). That is gone and is not coming back: there
-is no accessibility service, no overlay, no foreground service, and the permission list is still
-`CAMERA` alone. Text in other apps is reached in three ways, all started by the person, all
+overlay (`SYSTEM_ALERT_WINDOW`, a foreground service). The accessibility service is gone and is not
+coming back. Decrypting on screen returns by other means, each its own opt-in, described under
+[On-screen decrypting](#on-screen-decrypting). Text in other apps is also reached in three ways, all started by the person, all
 through the same code in `:shared` (`TextTarget`, `TextActions`, `TextActs`; see
 [`acts.md`](acts.md)).
 
@@ -189,6 +198,81 @@ Play: an input method service is an ordinary, user-enabled component. This one h
 nothing about the fields it is attached to. Android shows its own
 "this input method may collect the text you type" notice when it is enabled; the listing should say
 the app reads text only when a button is pressed and sends nothing anywhere.
+
+## On-screen decrypting
+
+No accessibility service, autofill service or accessibility API is used. Three sources read text
+the system hands to the app by its own, sanctioned channel; one shared planner in `:shared`
+(`overlay/`) turns that text into panels; the platform code only draws them. Each source is its own
+opt-in in Settings, "On-screen decrypting", and shows off, permission missing, or ready.
+
+| Source | How the text arrives | What it needs | What it will not see |
+| --- | --- | --- | --- |
+| Assistant | The person starts the assistant; the system gives `AssistSession.onHandleAssist` the screen's `AssistStructure` | BarCodeNcrypt chosen as the "Digital assistant app" (`Settings.ACTION_VOICE_INPUT_SETTINGS`) | Windows the app marks `FLAG_SECURE`, nodes it blocks from assist, password fields (never read). Nothing is shown in those |
+| Overlay window | Not a source of text: it draws the decoded panels over the app being read, at the token's bounds | "Display over other apps" (`Settings.ACTION_MANAGE_OVERLAY_PERMISSION`) | |
+| Notification access | `NotificationWatcher.onNotificationPosted` | The listener grant (`Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`) and `POST_NOTIFICATIONS` | Nothing outside notifications |
+
+How a token is found. `ScreenTokens` sorts the nodes into reading order, finds each token with
+`TokenFinder`, and when a token runs to the end of its node joins the following nodes that hold only
+token characters (a token wrapped across views), uniting their bounds. Bounds come from the
+assist structure (`AssistGeometry`: parent position, minus the parent's scroll offset; invisible
+nodes skipped). A token inside prose is placed at its whole node, since the structure has no glyph
+positions. Everything that cannot hold a token is dropped as soon as the structure is read
+(`ScreenTokens.relevant`); only up to 20 tokens are opened per screen.
+
+Open limits. A token whose header carries an open count is never opened automatically, by any
+source. The overlay shows "Tap to open"; the notification says the same and its tap opens the app's
+Open screen where the person presses Open. A token without an open limit is opened as soon as it is
+shown (expiry-only messages included).
+
+Where the panels are drawn, chosen by `OverlayPresenter`:
+
+- App unlocked, overlay source on and permission held: the overlay window (`OverlayHost`),
+  `TYPE_APPLICATION_OVERLAY`, `FLAG_SECURE`, full screen and transparent; it hears Back; a tap on
+  empty space closes it; it is taken down the moment the plan is dropped. No service owns it: it is
+  added to the window manager by the process and lives for the plan's lifetime only, so no
+  foreground service and no foreground-service type is declared.
+- Otherwise (locked, or no overlay permission): `OverlayActivity`, a see-through activity with
+  `FLAG_SECURE`. When the app is locked it shows the app's own unlock screen first; the screen text
+  read before the unlock waits in memory (already cut down to token candidates) until the unlock
+  finishes. Closing it scrubs and locks like leaving any screen.
+
+The assistant session draws nothing itself (its window is left empty and hidden); this was chosen
+over drawing inside the session window because the session window's origin and insets are not under
+the app's control, a window the app owns can be measured against the screen, and the lock screen
+needs an activity anyway.
+
+Encrypting. The overlay layer has an "Encrypt a message" quick action that opens the app's Compose
+screen, from where the token is copied. Writing into other apps' fields still happens only through
+the keyboard action bar and the selection menu above. Nothing writes into another app on its own.
+
+Where plaintext exists. In memory only, in `OverlayState` (the plan) for as long as the overlay is up;
+in a notification of ours (for the notification source) until it times out (2 minutes), is dismissed,
+or the app locks, the screen goes off or the app is left. It is never written to disk or logged
+(`ScreenNode`, `OverlayPlan` and friends keep their text out of `toString`). The clipboard rule is
+the usual one (marked sensitive, cleared after 30 seconds, best effort). `FLAG_SECURE` keeps the
+overlay out of screenshots and screen recordings. Locking, screen off, leaving into an unlock window
+and the window passing all drop the plan: `OverlayState.plan` checks `SessionState.phase` on every
+read, and `AppModel.scrubPlaintext` dismisses it.
+
+The notification source is the only one that puts decoded text outside the app's own windows: in a
+system notification. It is private on the lock screen (public version "Encrypted message", channel
+visibility private), but anyone who can see an unlocked phone sees it, and the system keeps it until
+it is cleared. The other app's own notification is untouched and still carries the ciphertext.
+
+Threat tradeoffs. The assistant hands the app the whole screen's text for a moment: the app keeps
+only what could hold a token and says so. The overlay permission lets the app draw over other apps;
+the app draws only while a plan is up. Notification access lets the app read every notification's
+text; only text containing the token prefix is processed and nothing is retained. A notification
+listener, an overlay window and an assistant each need the person's choice on a system page, and
+revoking it there stops the source (the Settings line then reads "permission missing").
+
+Play policy. These permissions are sensitive: `SYSTEM_ALERT_WINDOW` and notification access are
+subject to Play's permission and device-and-network-abuse policies, and the assistant slot to the
+user-data policy. Declarations are drafted in [`play.md`](play.md). Approval is not guaranteed and
+nothing here claims compliance that has not been verified by Google.
+
+Not verified on a device: see [`../TODO.md`](../TODO.md).
 
 ## Persistence
 
@@ -371,3 +455,10 @@ that `EXTRA_PROCESS_TEXT` replaces the selection in the common editors, and how 
 The camera path (CameraX binding, ML Kit, the permission prompt, torch) needs a device or emulator
 with a camera and is not exercised by CI. It is kept thin: the decisions are in `ScanLogic.kt` and
 tested; the rest only wires them to the platform.
+
+The on-screen decrypting classes (`OverlayHost`, `OverlayActivity`, `OverlayPresenter`,
+`AssistSession`, `AssistReader`, `NotificationWatcher`, `NotificationPoster`, `AndroidSources`) are
+only compiled and linted. What is tested: the planner, the open-limit rule, locking and scrubbing,
+the settings Acts and section (`OverlayTests`, `OverlayUiTests`), the assist geometry
+(`AssistGeometryTest`) and the manifest permission list. Everything that needs the system to bind a
+service, grant a role or draw a window is listed in [`../TODO.md`](../TODO.md).

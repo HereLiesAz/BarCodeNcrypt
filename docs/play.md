@@ -9,11 +9,16 @@ manifest is put together is in [`android.md`](android.md).
 From `app/src/main/AndroidManifest.xml` and the code:
 
 - Application id `com.hereliesaz.barcodencrypt`; `minSdk` 26, `targetSdk` 37.
-- Permissions: `CAMERA` only. `INTERNET` and `ACCESS_NETWORK_STATE` are removed from the merged
-  manifest, and CI fails if `INTERNET` returns. Cleartext traffic is off. There is no network
-  code.
-- No accessibility service, no overlay (`SYSTEM_ALERT_WINDOW`), no foreground service, no
-  autofill service, no contacts access, no notifications, no receivers, no providers.
+- Permissions: `CAMERA`, `SYSTEM_ALERT_WINDOW` and `POST_NOTIFICATIONS`; the list is closed and
+  checked in CI (`scripts/check-manifest-permissions.py`). `INTERNET` and `ACCESS_NETWORK_STATE`
+  are removed from the merged manifest, and CI fails if `INTERNET` returns. Cleartext traffic is
+  off. There is no network code.
+- Sensitive components, each an opt-in the person turns on in Settings and grants on a system
+  page: a notification listener (`BIND_NOTIFICATION_LISTENER_SERVICE`), a voice interaction
+  service used as the digital assistant (`BIND_VOICE_INTERACTION`, no audio, no recognition), and
+  the overlay window (`SYSTEM_ALERT_WINDOW`).
+- No accessibility service or API, no foreground service, no autofill service, no microphone, no
+  contacts access, no providers.
 - `allowBackup="false"`, with extraction and backup rules excluding every domain.
 - Components: `MainActivity` (launcher), `ProcessTextActivity` (text-selection menu),
   `ShareActivity` (share target, `text/plain`), `BarcodeInputMethodService` (optional keyboard,
@@ -32,6 +37,7 @@ From `app/src/main/AndroidManifest.xml` and the code:
 | Do you provide a way for users to request that their data be deleted? | Not applicable; data is local only and removed by clearing storage or uninstalling | |
 | Camera | Not collected: frames are processed on the device to read a barcode and are not stored or sent | Google treats data processed only on the device as not collected |
 | Contacts | Not accessed. A "contact" is a name the user types | |
+| On-screen decrypting (assistant, overlay, notification access) | Text of the screen or of a notification is read on the device, kept only to find an encrypted message, and dropped. Nothing is stored or sent. Declare it in the free text and in the privacy policy; do not claim "not accessed". A reviewer may treat reading other apps' text as collection even though it never leaves the device: answer for what the code does and expect questions | `docs/android.md` |
 | Messages, files, app activity, location, identifiers, financial, health | Not collected | |
 | Security practices: data encrypted at rest | Describe in the free text (see below) if asked; stored values are sealed with AES-256-GCM under a Keystore-held key | `docs/data/storage.md` |
 | Plaintext metadata | Contact names, key labels and timestamps are stored unsealed on the device only; say "sensitive values encrypted", not "database encrypted" | `docs/data/storage.md` |
@@ -49,8 +55,34 @@ only when a button is pressed, and sends nothing anywhere.
 
 ## App content declarations
 
-- **Permissions**: the camera. No sensitive-permission declaration (accessibility, overlay,
-  foreground service, all-files, SMS, call log, location) applies.
+- **Permissions**: the camera, `SYSTEM_ALERT_WINDOW`, `POST_NOTIFICATIONS`. No accessibility,
+  foreground-service, all-files, SMS, call-log or location declaration applies. Policies that do
+  apply, and that Google reviews by hand: the Permissions policy (sensitive permissions must be
+  core to the app and requested in context), the notification-listener and assistant disclosure
+  expectations of the User Data policy (prominent disclosure and consent before access), and the
+  Device and Network Abuse policy for apps that draw over other apps. **Approval is not
+  guaranteed.** Nothing in this repository is a claim of compliance; a person must submit the
+  declarations and answer Google's questions.
+- **Display over other apps (`SYSTEM_ALERT_WINDOW`), core-functionality justification** (draft):
+  "BarCodeNcrypt decrypts messages that other apps show as encrypted text. The decrypted text is
+  drawn over that text, in the place where it is, so the person can read it without leaving the
+  app they are in. The window is shown only after the person turns the feature on in the app and
+  grants Display over other apps, only while a decrypted message is on screen, and is hidden from
+  screenshots (`FLAG_SECURE`). It draws no ads, captures no input and shows nothing else. Without
+  it the person has to copy the text out of the other app, paste it into BarCodeNcrypt and read
+  it there."
+- **Notification access, disclosure** (draft; also needed in the in-app text and the privacy
+  policy): "If you turn on Notification access, BarCodeNcrypt reads the text of notifications
+  from other apps, only to find messages encrypted with BarCodeNcrypt. It keeps none of the other
+  text, sends nothing off your device, and leaves the original notification as it is. A message
+  it can decrypt is shown in a BarCodeNcrypt notification that is hidden on the lock screen. You
+  can turn this off in the app or in system settings at any time."
+- **Digital assistant, disclosure** (draft): "If you choose BarCodeNcrypt as your digital
+  assistant app, then when you start the assistant it reads the text on your screen once, only to
+  find messages encrypted with BarCodeNcrypt, and shows them decrypted. It does not listen,
+  record audio, keep the screen's text or send anything off your device. Apps that block
+  assistants show nothing."
+- **Foreground service**: none declared.
 - **Target audience**: adults (18 and over). Not designed for children.
 - **Ads**: none. **News app**, **government app**, **financial features**, **health**: no.
 - **Content rating (IARC)**: the app has no violence, sexual content, language, gambling,
@@ -97,7 +129,8 @@ How it behaves
   label; the password is the secret.
 - Select text in any app and choose "Encrypt / decrypt with BarCodeNcrypt", or share text to it.
   An optional action-bar keyboard is there if you want one. It is not a typing keyboard and says
-  so. No accessibility service. No overlay. Nothing watches your screen.
+  so. No accessibility service. Optional, off by default, each turned on separately: decrypt on
+  screen through the assistant, over other apps, or from notifications. Nothing leaves your device.
 - The camera reads barcodes on the device and keeps nothing. If you would rather not, type the
   value.
 - Screenshots and recents thumbnails of your messages are blocked. A local lock is optional.

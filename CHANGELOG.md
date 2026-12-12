@@ -5,6 +5,21 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- On-screen decrypting without an accessibility service, three independent opt-ins under
+  Settings, "On-screen decrypting" (Android): the overlay window ("Display over other apps"), the
+  digital assistant (the screen's text, once, when the assistant is started) and notification
+  access (tokens in other apps' notifications decoded into a private notification of ours). A token
+  with an open limit is never opened automatically: it shows "Tap to open". The overlay layer also
+  offers an "Encrypt a message" quick action that opens Compose.
+- `SYSTEM_ALERT_WINDOW` and `POST_NOTIFICATIONS` permissions, an assistant service
+  (`BIND_VOICE_INTERACTION`) and a notification listener (`BIND_NOTIFICATION_LISTENER_SERVICE`),
+  all inert until the person turns them on and grants them. No foreground service, no microphone,
+  no network.
+- CI checks the merged manifest against a closed permission list
+  (`scripts/check-manifest-permissions.py`) instead of looking for `INTERNET` alone.
+
 ## [0.10.0] - 2026-12-12
 
 First release built and published by the central workflows. Apart from the About line, the app is

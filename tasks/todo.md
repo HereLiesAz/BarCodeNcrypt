@@ -34,6 +34,10 @@ What shipped, by phase, is in the list above; each pull request carries its own 
   `docs/crypto/protocol.md`.
 - **Data**: Room KMP, four tables, sealed columns, Keystore-wrapped data key on Android, key file
   on desktop, sealed lock and settings files.
+- **On-screen decrypting** (no accessibility): `overlay/` planner, state and sources in `:shared`
+  (tested on the JVM, settings section audited by Conscience); overlay window, assistant session
+  and notification listener in `:app` (compiled and linted only, device unverified, see TODO.md);
+  manifest permission allow-list checked in CI.
 - **UI**: every operation is an Act; Conscience audits run in the desktop UI tests.
 - **Android**: manifest has `CAMERA` only and removes `INTERNET`; backup is off; `FLAG_SECURE`;
   three text entry points.

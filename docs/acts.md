@@ -130,6 +130,28 @@ otherwise the first `~BCE1~` and the URL-safe base64 after it. `ProcessTextPlan`
 choose the action for the selection menu and the share target. `TextApp` and `TextScreen` render
 the Acts for the selection menu, unlocking first when needed; the share target reuses `App`.
 
+## On-screen decrypting
+
+`overlay/` in `commonMain` is the pure half: `ScreenNode` (text, bounds, editable) in,
+`OverlayPlan` out (`OverlayPlanner`), `OverlayState` holding the plan for the life of the overlay,
+and `SourceStatus` joining each source's opt-in (settings) to the platform's permission.
+Opening goes through `TextActions` (`TextActionsOpener`), so the outcomes are the ones in the
+table above (Opened, NotAMessage, Expired, Exhausted, NoMatch, NoKeys), and a token that carries an
+open limit is never opened by the planner: it is a `TapToOpen` panel, and `OverlayState.tap` opens it
+once. The panels are drawn by `OverlayLayer`, plain composables over the shared theme (they are a
+view of plaintext, not a place, so they offer no Acts).
+
+Settings, "On-screen decrypting" (Android only; hidden where `OnScreenSources.supported` is false).
+For each of the three sources:
+
+| Act | Kind | Target element | Gate |
+| --- | --- | --- | --- |
+| `settings.source.overlay` / `.assistant` / `.notifications` | alter `source.<id>` | `settings.source.<id>` | none; the person's opt-in only |
+| `settings.source.<id>.grant` | alter `granted` of `permission.<id>` | `settings.source.<id>` | `settings.source.<id>.on` (the source is on), resolving at the same element, which is always composed |
+
+The grant opens the system page; it is Refused (Unreachable) when the page cannot be opened. The
+state line (off, permission missing, ready) is read-only text and has no Act.
+
 ## Known gaps
 
 - Elements are not yet declared with four jobs; Conscience reports idle-worker warnings.
