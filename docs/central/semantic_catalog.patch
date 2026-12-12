@@ -1,6 +1,8 @@
---- /home/user/hereliesaz/workflows/scripts/semantic_catalog.py	2026-12-11 06:34:19.580471633 +0000
-+++ scripts/semantic_catalog.py	2026-12-12 05:17:26.390741188 +0000
-@@ -70,6 +70,8 @@
+diff --git a/scripts/semantic_catalog.py b/scripts/semantic_catalog.py
+index 9f9f54a..e559cdc 100644
+--- a/scripts/semantic_catalog.py
++++ b/scripts/semantic_catalog.py
+@@ -70,6 +70,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
              "53349028cffc368ccfbe136de8b8172f2e630bef5f3af7b03bb82d928e79060c",
              # HereLiesAz/IDEaz:.github/workflows/android-play-release.yml (play build type AAB)
              "c7e122f70a64cbbe2e7ea3f19b61c68313686693ada5e2b804f766f2fc7bb361",
@@ -9,7 +11,7 @@
              # HereLiesAz/illumera:.github/workflows/android-play-release.yml
              "2d029665f7809ab5218d583d5ad5b98ce5d85b9cc064831ed07a58bd3894af49",
              # HereLiesAz/CleanUnderwear:.github/workflows/android-play-release.yml
-@@ -141,6 +143,8 @@
+@@ -141,6 +143,8 @@ SEMANTIC_WORKFLOWS: Final[dict[str, dict[str, object]]] = {
              "9499cb9e58121ffdd6224419428fbbe547aea333580b565b3992d3459af0f53d",
              # HereLiesAz/IDEaz:.github/workflows/android-github-release.yml (universal APK via bundletool)
              "9ee4ac3912b49da83bba40abd121f12eae09825b5ce25a32acbbc42e72506920",
@@ -18,7 +20,7 @@
              # HereLiesAz/illumera:.github/workflows/android-github-release.yml
              "4104c9193e797a14d126b161d4bca1da9e373c8033eb7293f5a5d0583744374f",
              # HereLiesAz/CleanUnderwear:.github/workflows/android-github-release.yml
-@@ -954,6 +958,15 @@
+@@ -954,6 +958,15 @@ PURPOSE_PROFILES: Final[dict[str, dict[str, object]]] = {
      "9499cb9e58121ffdd6224419428fbbe547aea333580b565b3992d3459af0f53d": {"signing": "pem-chain", "chain_secret": "KEYSTORE_CHAIN", "java_version": "21", "google_services": "template", "inject_signing_args": True, "build_command": "./gradlew :app:assembleRelease --no-daemon --stacktrace", "artifact_glob": "app/build/outputs/apk/release/*.apk", "mapping_file": "app/build/outputs/mapping/release/mapping.txt", "persist_version": False, "app_name": "The Lexorcist"},
      "c7e122f70a64cbbe2e7ea3f19b61c68313686693ada5e2b804f766f2fc7bb361": {"signing": "pem-chain", "java_version": "21", "google_services": "none", "inject_signing_args": False, "version_arg": "versionCodeOverride", "package_name": "com.hereliesaz.ideaz", "build_command": "bash scripts/central-release-build.sh aab", "aab_glob": "app/build/outputs/bundle/play/*.aab", "mapping_file": "app/build/outputs/mapping/play/mapping.txt", "publish_on_push": True, "publish_default": True, "tracks": PLAY_TRACKS, "release_app_name": "IDEaz"},
      "9ee4ac3912b49da83bba40abd121f12eae09825b5ce25a32acbbc42e72506920": {"signing": "pem-chain", "chain_secret": "KEYSTORE_CHAIN", "java_version": "21", "google_services": "none", "inject_signing_args": False, "build_command": "bash scripts/central-release-build.sh apk", "artifact_glob": "app/build/outputs/universal/release/*.apk", "mapping_file": "app/build/outputs/mapping/release/mapping.txt", "persist_version": False, "app_name": "IDEaz"},
