@@ -207,8 +207,10 @@ See [`data/storage.md`](data/storage.md). `createAndroidDataLayer` builds the Ro
 ./gradlew :app:bundleRelease -PversionBuild=42   # one-off override, file untouched
 ~~~
 
-A missing `version.properties`, a value that is not a whole number, or a `-PversionBuild` below the
-file's `versionBuild` fails the build: the override can raise the version code, never lower it.
+A missing `version.properties`, or a value that is not a whole number, fails the build. A
+`-PversionBuild` may be any whole number of at least 1, including one below the file's value: the
+central release workflows set `versionBuild` in the file to the four-part build number and pass the
+Play version code separately, and the first central Play build failed when this rejected it.
 
 ## Clipboard
 

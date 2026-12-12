@@ -10,8 +10,9 @@ plugins {
 // ---- Versioning -------------------------------------------------------------------------------
 // version.properties is the single source: versionName = major.minor.patch, versionCode = versionBuild.
 // Nothing increments it during a build. Run `./gradlew bumpVersionBuild` (and commit the file) to
-// move versionCode on, or pass -PversionBuild=N (for example from CI) to raise it for one build.
-// A missing file, a value that is not a number, or an override below the file's value is a build error.
+// move versionCode on, or pass -PversionBuild=N to set it for one build (the central release
+// workflows do this with the Play version code, which can differ from the file's value).
+// A missing file, or a value that is not a number, is a build error.
 val versionFile = rootProject.file("version.properties")
 if (!versionFile.exists()) {
     // A missing file used to mean versionCode 1 and versionName 0.0.0: a build that Play would take
@@ -25,10 +26,10 @@ fun versionNumber(name: String): Int = versionProps.getProperty(name)?.trim()?.t
 
 val fileVersionBuild = versionNumber("versionBuild")
 val overrideVersionBuild = providers.gradleProperty("versionBuild").orNull?.let { raw ->
-    val n = raw.trim().toIntOrNull() ?: throw GradleException("-PversionBuild must be a whole number, got '$raw'")
-    if (n < fileVersionBuild) {
-        throw GradleException("-PversionBuild=$n would lower versionCode below $fileVersionBuild, the value in version.properties. Play rejects a lower versionCode.")
-    }
+    val n = raw.trim().toIntOrNull()?.takeIf { it >= 1 }
+        ?: throw GradleException("-PversionBuild must be a whole number of at least 1, got '$raw'")
+    // The central release workflows own the Play version code and pass it here. It need not be
+    // above the file's value: that value is the four-part build number, a different counter.
     n
 }
 val appVersionCode = overrideVersionBuild ?: fileVersionBuild
