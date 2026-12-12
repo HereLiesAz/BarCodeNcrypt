@@ -65,3 +65,9 @@ JVM with a fake clock and timer (`UnlockTimeoutTests`) plus a settings UI test w
 audit. Not run on a device: activity order across entry points, the screen-off receiver, deep sleep,
 the keyboard inside the window. Changing the lock always locks (the first version kept the session
 in the foreground; that was reversed on review).
+
+### 0.10.0 release
+
+Version 0.10.0 (code 17) with an About line in Settings (`AppInfo`, from `BuildConfig` on Android,
+`dev` on desktop). Verified only by CI (`AppInfoTest`, a settings UI test with the Conscience audit);
+not run on a device. First release through the central workflows.

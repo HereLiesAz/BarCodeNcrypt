@@ -174,6 +174,24 @@ class UiTests {
     }
 
     @Test
+    fun `settings shows which build is running, and has no proven defects`() = runComposeUiTest {
+        val registry = ElementRegistry()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val h = Harness(scope, info = AppInfo("0.10.0", 17))
+            h.settingsStore.settings = AppSettings(onboarded = true)
+            show(h, registry)
+            tap("nav.settings")
+            await("settings.about")
+            waitForIdle()
+            onNodeWithTag("settings.about").assertTextEquals("BarCodeNcrypt 0.10.0 (17)")
+            assertNoErrors(registry, "settings")
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun `settings offers the unlock timeout, saves the choice, and has no proven defects`() = runComposeUiTest {
         val registry = ElementRegistry()
         withHarness { h, _ ->

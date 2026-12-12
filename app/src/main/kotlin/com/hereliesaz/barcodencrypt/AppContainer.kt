@@ -78,6 +78,7 @@ class AppContainer(context: Context) {
             clipboard = AndroidClipboard(appContext),
             reset = reset,
             clock = clock,
+            info = AppInfo(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
         )
     } else {
         AppModel(
@@ -92,6 +93,7 @@ class AppContainer(context: Context) {
             reset = reset,
             startupFault = true,
             clock = clock,
+            info = AppInfo(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
         )
     }
 
