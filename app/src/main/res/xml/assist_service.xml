@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The digital assistant slot, used only to receive the screen's text when the assistant is started.
+     There is no recognition service and no microphone. -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="com.hereliesaz.barcodencrypt.assist.AssistSessionService"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false"
+    android:settingsActivity="com.hereliesaz.barcodencrypt.MainActivity" />

@@ -120,7 +120,8 @@ class SealedSettingsStore(private val blob: BlobStore, private val sealer: Field
         private val AAD = aad("settings")
 
         fun encode(s: AppSettings): String =
-            "onboarded=${s.onboarded}\nttl=${s.ttl.name}\nopens=${s.opens.name}\nreduceMotion=${s.reduceMotion}\nunlockTimeout=${s.unlockTimeout.name}\n"
+            "onboarded=${s.onboarded}\nttl=${s.ttl.name}\nopens=${s.opens.name}\nreduceMotion=${s.reduceMotion}\nunlockTimeout=${s.unlockTimeout.name}\n" +
+                "overlay=${s.overlayEnabled}\nassistant=${s.assistantEnabled}\nnotifications=${s.notificationsEnabled}\n"
 
         fun decode(text: String): AppSettings {
             val values = text.lineSequence().mapNotNull { line ->
@@ -135,6 +136,9 @@ class SealedSettingsStore(private val blob: BlobStore, private val sealer: Field
                 reduceMotion = values["reduceMotion"]?.toBooleanStrictOrNull() ?: defaults.reduceMotion,
                 // Anything unrecognised is Off, never a longer window.
                 unlockTimeout = UnlockTimeout.entries.firstOrNull { it.name == values["unlockTimeout"] } ?: defaults.unlockTimeout,
+                overlayEnabled = values["overlay"]?.toBooleanStrictOrNull() ?: defaults.overlayEnabled,
+                assistantEnabled = values["assistant"]?.toBooleanStrictOrNull() ?: defaults.assistantEnabled,
+                notificationsEnabled = values["notifications"]?.toBooleanStrictOrNull() ?: defaults.notificationsEnabled,
             )
         }
     }

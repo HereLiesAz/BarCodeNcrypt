@@ -163,6 +163,10 @@ data class AppSettings(
     val opens: OpensChoice = OpensChoice.Unlimited,
     val reduceMotion: Boolean = false,
     val unlockTimeout: UnlockTimeout = UnlockTimeout.Off,
+    /** On-screen decrypting: each source is its own opt-in, all off until the person turns one on. */
+    val overlayEnabled: Boolean = false,
+    val assistantEnabled: Boolean = false,
+    val notificationsEnabled: Boolean = false,
 )
 
 interface AppSettingsStore {
