@@ -63,5 +63,5 @@ timeout scrubs plaintext (`AppModel.scrubPlaintext`) and keeps the key passwords
 Off, no lock, screen off, lock now, a lock change and unreadable storage lock at once. Tested on the
 JVM with a fake clock and timer (`UnlockTimeoutTests`) plus a settings UI test with the Conscience
 audit. Not run on a device: activity order across entry points, the screen-off receiver, deep sleep,
-the keyboard inside the window. Judgment call: changing the lock in the foreground keeps the
-session (the person just proved the old password); a change while a window is open locks.
+the keyboard inside the window. Changing the lock always locks (the first version kept the session
+in the foreground; that was reversed on review).
