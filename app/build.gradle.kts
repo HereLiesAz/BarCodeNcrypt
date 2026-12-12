@@ -69,10 +69,13 @@ fun signingValue(envKey: String, propKey: String): String? =
     sequenceOf(System.getenv(envKey), keystoreProps.getProperty(propKey), localProps.getProperty(propKey))
         .firstOrNull { !it.isNullOrBlank() }
 
-val storePath = signingValue("KEYSTORE_PATH", "storeFile")
+// The central Play workflow exports the keystore as KEYSTORE_FILE and the GitHub one as both
+// KEYSTORE_FILE and KEYSTORE_PATH, so either name is read. A blank key value falls back to the
+// store value, as the central workflows do.
+val storePath = signingValue("KEYSTORE_PATH", "storeFile") ?: System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
 val storePass = signingValue("KEYSTORE_PASSWORD", "storePassword")
 val keyAliasValue = signingValue("KEY_ALIAS", "keyAlias")
-val keyPass = signingValue("KEY_PASSWORD", "keyPassword")
+val keyPass = signingValue("KEY_PASSWORD", "keyPassword") ?: storePass
 val releaseSigned = listOf(storePath, storePass, keyAliasValue, keyPass).all { !it.isNullOrBlank() }
 
 val requireSigning = providers.gradleProperty("release.requireSigning").orNull == "true" ||
@@ -85,7 +88,7 @@ val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
         if (requireSigning && !releaseSigned) {
             throw GradleException(
                 "Release signing is required but not configured. Provide the four signing values " +
-                    "(KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD, or keystore.properties), " +
+                    "(KEYSTORE_PATH or KEYSTORE_FILE, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD, or keystore.properties), " +
                     "or drop -Prelease.requireSigning / CI_RELEASE for a debug-signed build.",
             )
         }
