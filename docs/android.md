@@ -28,7 +28,7 @@ app/
       CameraPermissionHost.kt the RequestPermission launcher behind a small interface
       CameraScanner.kt        BarcodeScanner port: one suspend call, one result
       CameraScreen.kt         preview, rationale and denied screens, the frame analyzer
-  src/main/res/               black theme (no splash flash), adaptive + monochrome icon, strings
+  src/main/res/               black theme (no splash flash), the original launcher icon, strings
   src/test/kotlin/...         ScanLogicTest, ImeFieldPolicyTest
 ~~~
 
