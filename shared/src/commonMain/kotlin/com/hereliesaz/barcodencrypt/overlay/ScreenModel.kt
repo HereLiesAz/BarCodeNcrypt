@@ -102,8 +102,7 @@ object ScreenTokens {
      * whole node: the structure has no glyph positions.
      */
     fun find(nodes: List<ScreenNode>): List<FoundToken> {
-        val ordered = nodes.filter { it.text.isNotEmpty() }
-            .sortedWith(compareBy<ScreenNode>({ it.bounds.top }, { it.bounds.left }))
+        val ordered = ordered(nodes)
         val used = HashSet<Int>()
         val found = ArrayList<FoundToken>()
         for ((i, node) in ordered.withIndex()) {
@@ -137,8 +136,24 @@ object ScreenTokens {
      * Keeps only what [find] could use, so the rest of a screen is dropped as soon as it is read.
      * Anything held while the app waits for an unlock is this much and no more.
      */
-    fun relevant(nodes: List<ScreenNode>): List<ScreenNode> =
-        nodes.filter { it.text.contains(Envelope.PREFIX) || continuation(it) != null }
+    fun relevant(nodes: List<ScreenNode>): List<ScreenNode> {
+        val kept = ArrayList<ScreenNode>()
+        var open = false
+        for (node in ordered(nodes)) {
+            when {
+                node.text.contains(Envelope.PREFIX) -> { kept += node; open = true }
+                // A fragment of letters counts only when it directly follows a token (or a
+                // fragment of one), the way [find] joins them; a lone word is just a word.
+                open && continuation(node) != null -> kept += node
+                else -> open = false
+            }
+        }
+        return kept
+    }
+
+    private fun ordered(nodes: List<ScreenNode>): List<ScreenNode> =
+        nodes.filter { it.text.isNotEmpty() }
+            .sortedWith(compareBy<ScreenNode>({ it.bounds.top }, { it.bounds.left }))
 }
 
 /** Turns what is on a screen into panels. No platform types; the unlock rule is [phase]. */

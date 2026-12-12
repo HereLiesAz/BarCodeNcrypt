@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import com.hereliesaz.barcodencrypt.crypto.Envelope
 import com.hereliesaz.barcodencrypt.overlay.Bounds
@@ -45,6 +46,12 @@ class OverlayUiTests {
 
     private fun ComposeUiTest.await(tag: String) {
         waitUntil(timeoutMillis = 10_000) { exists(tag) }
+    }
+
+    /** For a control inside the settings column: it is below the fold, so scroll it into view first. */
+    private fun ComposeUiTest.tapScrolled(tag: String) {
+        await(tag)
+        onNodeWithTag(tag).performScrollTo().performClick()
     }
 
     private fun ComposeUiTest.tap(tag: String) {
@@ -92,7 +99,7 @@ class OverlayUiTests {
             // Nothing to open while the source is off.
             assertFalse(exists("settings.source.assistant.grant"))
 
-            tap("settings.source.assistant")
+            tapScrolled("settings.source.assistant")
             waitForIdle()
             assertTrue(h.settingsStore.settings.assistantEnabled)
             assertFalse(h.settingsStore.settings.overlayEnabled)
@@ -102,7 +109,7 @@ class OverlayUiTests {
             waitForIdle()
             assertNoErrors(registry, "settings")
 
-            tap("settings.source.assistant.grant")
+            tapScrolled("settings.source.assistant.grant")
             waitForIdle()
             assertEquals(listOf(OnScreenSource.Assistant), platform.opened)
 
@@ -111,7 +118,7 @@ class OverlayUiTests {
             waitForIdle()
             onNodeWithTag("settings.source.assistant.state").assertTextEquals("Ready")
 
-            tap("settings.source.assistant")
+            tapScrolled("settings.source.assistant")
             waitForIdle()
             assertFalse(h.settingsStore.settings.assistantEnabled)
         }
