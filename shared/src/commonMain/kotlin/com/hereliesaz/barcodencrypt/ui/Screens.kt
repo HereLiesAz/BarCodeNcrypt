@@ -301,6 +301,8 @@ fun SettingsScreen(m: AppModel) {
                 ActControl(m.sessionActs.setLock, "Set lock", "settings.lock.set")
             }
         }
+        // Read-only text, like the hints above: it offers nothing, so it has no Act or element.
+        BasicText(m.info.aboutLine(), style = Type.Quiet, modifier = Modifier.padding(top = 24.dp).testTag("settings.about"))
     }
 }
 

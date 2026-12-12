@@ -47,6 +47,7 @@ class AppModel(
     startupFault: Boolean = false,
     clock: MonotonicClock = MonotonicClock.System,
     timer: DeadlineTimer = ScopeTimer(scope),
+    val info: AppInfo = AppInfo.Dev,
 ) {
     // Locking scrubs every holder of plaintext, key passwords and undo snapshots.
     val session = SessionState(lockStore, settingsStore, lock, cpu, onLocked = { clearClipboard -> scrub(); if (clearClipboard) clipboard.clearSensitive() }, reset = reset, startupFault = startupFault, clock = clock, timer = timer, onBackgrounded = { scrubPlaintext() })

@@ -24,6 +24,7 @@ class Harness(
     startupFault: Boolean = false,
     val clock: FakeMonotonicClock = FakeMonotonicClock(),
     val timer: FakeTimer = FakeTimer(),
+    info: AppInfo = AppInfo.Dev,
 ) {
     val device = Device(crypto)
     val book = InMemoryContactBook()
@@ -44,6 +45,7 @@ class Harness(
         startupFault = startupFault,
         clock = clock,
         timer = timer,
+        info = info,
     )
 
     val scripted: ScriptedScanner get() = scanner as ScriptedScanner

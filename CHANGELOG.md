@@ -5,6 +5,23 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-12
+
+First release built and published by the central workflows. Apart from the About line, the app is
+unchanged from 0.9.0.
+
+### Added
+
+- An About line at the bottom of Settings, for example `BarCodeNcrypt 0.10.0 (17)`, so a tester can
+  tell which build is running. The Android app reads it from its own version name and version code;
+  the desktop app shows `BarCodeNcrypt dev`. It is read-only text: no new permission, no network.
+
+### Changed
+
+- Version 0.10.0, version code 17.
+
+## Earlier changes, first listed under Unreleased
+
 ### Added
 
 - Opt-in unlock timeout (Settings, "Stay unlocked after leaving": Off, 1, 5 or 15 minutes; Off is

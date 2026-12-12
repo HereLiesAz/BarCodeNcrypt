@@ -68,6 +68,12 @@ and the session is told (`hostStopped`). With the unlock timeout Off (the defaul
 stop scrubs memory and puts the lock screen back at once, which drops every key password held in
 memory. With a timeout set, see "Unlock timeout" below.
 
+### About line
+
+Settings ends with a read-only line such as `BarCodeNcrypt 0.10.0 (17)`: the version name and the
+version code (both from `version.properties`, through `BuildConfig`), so a tester can tell which
+build they run.
+
 ## Backup
 
 Nothing is backed up or transferred. The database holds sealed columns whose key is wrapped by the

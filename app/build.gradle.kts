@@ -136,6 +136,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
+    // BuildConfig carries versionName and versionCode (both from version.properties) to the About line.
+    buildFeatures {
+        buildConfig = true
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
