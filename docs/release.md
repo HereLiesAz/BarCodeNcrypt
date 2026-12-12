@@ -51,10 +51,31 @@ Edit `versionMajor`, `versionMinor` and `versionPatch` by hand for a new `versio
 
 ## 4. Release workflows
 
-The workflows requested in `.github/workflow-request.yml` run centrally in `HereLiesAz/workflows`
-and build this repository with the Gradle wrapper (module `app`, `bundleRelease` and
-`assembleRelease`). Signing arrives through the environment variables above. No Firebase or
-Google services file is needed.
+Releases are never dispatched by hand. Each of `.github/workflows/android-github-release.yml` and
+`.github/workflows/android-play-release.yml` is a **trigger contract**: its `on:` section is what
+the central controller in `HereLiesAz/workflows` matches pushes against, after which the file is
+replaced by a tracker. This repository's contracts fire on a push to `master` that touches `app/`,
+`shared/`, `gradle/`, `*.gradle.kts` or `gradle.properties` (not `version.properties`, which the
+central run rewrites and would retrigger itself), plus manual dispatch.
+
+Two things must exist centrally before a contract is accepted, because the controller rejects a
+workflow file whose source hash it has not reviewed:
+
+1. the SHA-256 of each contract in the reviewed source lists, and
+2. a purpose profile for each hash (build command, artifact globs, signing mode, package name,
+   Play tracks).
+
+Both are one patch to `scripts/semantic_catalog.py` in the workflows repository:
+[`central/semantic_catalog.patch`](central/semantic_catalog.patch). The contracts it was computed
+from are [`central/android-github-release.yml`](central/android-github-release.yml) and
+[`central/android-play-release.yml`](central/android-play-release.yml); they are byte-identical to
+the files under `.github/workflows/` until the controller replaces them. Change a contract and its
+hash changes, so the patch must change with it.
+
+The profiles build with the Gradle wrapper (module `app`, `assembleRelease` and `bundleRelease`,
+both with `CI_RELEASE=true` so a missing signing configuration fails instead of falling back to
+the debug key). Signing arrives through the environment variables above. No Firebase or Google
+services file is needed. The first Play release goes to the internal track only.
 
 ## 5. Play Console: first submission
 
