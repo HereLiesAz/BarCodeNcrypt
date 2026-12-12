@@ -1,5 +1,7 @@
 package com.hereliesaz.barcodencrypt.acts
 
+import com.hereliesaz.barcodencrypt.overlay.OnScreenSource
+import com.hereliesaz.barcodencrypt.overlay.SourceStatus
 import com.hereliesaz.barcodencrypt.ports.Contact
 import com.hereliesaz.barcodencrypt.ports.OpensChoice
 import com.hereliesaz.barcodencrypt.ports.StoredPairing
@@ -15,6 +17,7 @@ import com.hereliesaz.conveyance.ElementId
 import com.hereliesaz.conveyance.Gate
 import com.hereliesaz.conveyance.Outcome
 import com.hereliesaz.conveyance.Place
+import com.hereliesaz.conveyance.Refusal
 import com.hereliesaz.conveyance.SubjectId
 
 /** Every address an Act points at or a Gate resolves at. Each is composed by exactly one element. */
@@ -30,6 +33,15 @@ object Ids {
     val SettingsOpens = ElementId("settings.opens")
     val SettingsMotion = ElementId("settings.motion")
     val SettingsUnlock = ElementId("settings.unlock")
+    val SourceOverlay = ElementId("settings.source.overlay")
+    val SourceAssistant = ElementId("settings.source.assistant")
+    val SourceNotifications = ElementId("settings.source.notifications")
+
+    fun source(source: com.hereliesaz.barcodencrypt.overlay.OnScreenSource): ElementId = when (source) {
+        com.hereliesaz.barcodencrypt.overlay.OnScreenSource.Overlay -> SourceOverlay
+        com.hereliesaz.barcodencrypt.overlay.OnScreenSource.Assistant -> SourceAssistant
+        com.hereliesaz.barcodencrypt.overlay.OnScreenSource.Notifications -> SourceNotifications
+    }
 
     val Contacts = ElementId("contacts.list")
     val NameField = ElementId("contact.new.name")
@@ -112,7 +124,7 @@ class NavActs {
 }
 
 /** First run, the lock, and settings. */
-class SessionActs(private val s: SessionState) {
+class SessionActs(private val s: SessionState, private val status: SourceStatus? = null) {
     private val lock = SubjectId("lock")
     private val settings = SubjectId("settings")
 
@@ -188,6 +200,21 @@ class SessionActs(private val s: SessionState) {
     fun unlockTimeout(choice: UnlockTimeout): Act = Act.alter(
         id = "settings.unlock.${choice.name}", subject = settings, property = "unlockTimeout", target = Ids.SettingsUnlock,
         perform = { s.updateSettings(s.settings.copy(unlockTimeout = choice)) },
+    )
+
+    /** Turns one on-screen source on or off. Only the person's own setting; the system permission is separate. */
+    fun source(source: OnScreenSource): Act = Act.alter(
+        id = "settings.source.${source.id}", subject = settings, property = "source.${source.id}", target = Ids.source(source),
+        perform = { s.updateSettings(SourceStatus.toggled(s.settings, source)) },
+    )
+
+    /** Opens the system page for one source. Offered once the person has opted in to it. */
+    fun grant(source: OnScreenSource): Act = Act.alter(
+        id = "settings.source.${source.id}.grant", subject = SubjectId("permission.${source.id}"), property = "granted",
+        target = Ids.source(source),
+        requires = listOf(Gate("settings.source.${source.id}.on", Ids.source(source)) { status?.enabled(source) == true }),
+        emphasis = ActEmphasis.Supporting,
+        perform = { if (status?.openSystemSettings(source) == true) Outcome.Done else Outcome.Failed(Refusal.Unreachable) },
     )
 
     val motion: Act = Act.alter(

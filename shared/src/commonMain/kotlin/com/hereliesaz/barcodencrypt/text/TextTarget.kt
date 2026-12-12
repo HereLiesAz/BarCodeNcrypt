@@ -51,7 +51,7 @@ class TextScope(val start: Int, val end: Int, val text: String, val fromSelectio
 
 /** Finds a BarCodeNcrypt token in a piece of text. */
 object TokenFinder {
-    private fun isTokenChar(c: Char): Boolean =
+    internal fun isTokenChar(c: Char): Boolean =
         c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '-' || c == '_'
 
     /**

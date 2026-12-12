@@ -13,6 +13,9 @@ import com.hereliesaz.barcodencrypt.data.DataLayer
 import com.hereliesaz.barcodencrypt.data.UnavailableStorage
 import com.hereliesaz.barcodencrypt.data.createAndroidDataLayer
 import com.hereliesaz.barcodencrypt.data.wipeAndroidData
+import com.hereliesaz.barcodencrypt.overlay.AndroidSources
+import com.hereliesaz.barcodencrypt.overlay.OverlayHost
+import com.hereliesaz.barcodencrypt.overlay.OverlayPresenter
 import com.hereliesaz.barcodencrypt.ports.InMemoryContactBook
 import com.hereliesaz.barcodencrypt.ports.InMemoryLockStore
 import com.hereliesaz.barcodencrypt.ports.InMemorySettingsStore
@@ -56,6 +59,9 @@ class AppContainer(context: Context) {
 
     val scanner = CameraScanner(appContext, ManualEntryScanner())
 
+    /** What Android says about the on-screen sources (overlay permission, assistant role, notification access). */
+    val sources = AndroidSources(appContext)
+
     private val reset = StorageReset {
         withContext(Dispatchers.IO) {
             data?.close()
@@ -79,6 +85,7 @@ class AppContainer(context: Context) {
             reset = reset,
             clock = clock,
             info = AppInfo(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+            sources = sources,
         )
     } else {
         AppModel(
@@ -94,8 +101,13 @@ class AppContainer(context: Context) {
             startupFault = true,
             clock = clock,
             info = AppInfo(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+            sources = sources,
         )
     }
+
+    /** The "Display over other apps" window, and the choice of where decoded text is drawn. */
+    val overlayHost: OverlayHost by lazy { OverlayHost(appContext, model) }
+    val presenter: OverlayPresenter by lazy { OverlayPresenter(appContext, model, overlayHost) }
 
     init {
         // Opened messages past their expiry are dropped at start-up. A failure here is not fatal:

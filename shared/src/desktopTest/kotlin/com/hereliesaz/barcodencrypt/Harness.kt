@@ -25,6 +25,7 @@ class Harness(
     val clock: FakeMonotonicClock = FakeMonotonicClock(),
     val timer: FakeTimer = FakeTimer(),
     info: AppInfo = AppInfo.Dev,
+    sources: com.hereliesaz.barcodencrypt.overlay.OnScreenSources = com.hereliesaz.barcodencrypt.overlay.OnScreenSources.None,
 ) {
     val device = Device(crypto)
     val book = InMemoryContactBook()
@@ -46,6 +47,7 @@ class Harness(
         clock = clock,
         timer = timer,
         info = info,
+        sources = sources,
     )
 
     val scripted: ScriptedScanner get() = scanner as ScriptedScanner

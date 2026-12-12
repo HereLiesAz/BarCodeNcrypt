@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import com.hereliesaz.barcodencrypt.APP_NAME
 import com.hereliesaz.barcodencrypt.AppModel
 import com.hereliesaz.barcodencrypt.acts.Ids
+import com.hereliesaz.barcodencrypt.overlay.OnScreenSource
+import com.hereliesaz.barcodencrypt.overlay.SourceStatus
 import com.hereliesaz.barcodencrypt.ports.OpensChoice
 import com.hereliesaz.barcodencrypt.ports.TtlChoice
 import com.hereliesaz.barcodencrypt.ports.UnlockTimeout
@@ -301,6 +303,10 @@ fun SettingsScreen(m: AppModel) {
                 ActControl(m.sessionActs.setLock, "Set lock", "settings.lock.set")
             }
         }
+        if (m.sourceStatus.supported) {
+            BasicText("On-screen decrypting", style = Type.Quiet, modifier = Modifier.padding(top = 24.dp))
+            OnScreenSource.entries.forEach { source -> SourceRow(m, source) }
+        }
         // Read-only text, like the hints above: it offers nothing, so it has no Act or element.
         BasicText(m.info.aboutLine(), style = Type.Quiet, modifier = Modifier.padding(top = 24.dp).testTag("settings.about"))
     }
@@ -344,5 +350,27 @@ fun WipedScreen() {
             style = Type.Body,
             modifier = Modifier.testTag("storage.wiped"),
         )
+    }
+}
+
+/**
+ * One on-screen source: its own opt-in, what it reads, its state, and a way to the system page.
+ * The element is composed whatever the state, so the grant's gate always resolves here.
+ */
+@Composable
+private fun SourceRow(m: AppModel, source: OnScreenSource) {
+    val status = m.sourceStatus
+    val state = status.state(source)
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).element(Ids.source(source))) {
+        ActControl(
+            m.sessionActs.source(source), SourceStatus.title(source), "settings.source.${source.id}",
+            selected = status.enabled(source),
+        )
+        BasicText(SourceStatus.words(state), style = Type.Body, modifier = Modifier.testTag("settings.source.${source.id}.state"))
+        BasicText(SourceStatus.disclosure(source), style = Type.Quiet)
+        if (status.enabled(source)) {
+            BasicText(SourceStatus.setup(source), style = Type.Quiet)
+            ActControl(m.sessionActs.grant(source), "Open system settings", "settings.source.${source.id}.grant")
+        }
     }
 }
