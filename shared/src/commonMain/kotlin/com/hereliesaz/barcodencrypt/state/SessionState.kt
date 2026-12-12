@@ -179,9 +179,9 @@ class SessionState(
         lockStore.save(replacement)
         record = replacement
         draft.clear()
-        // A change made while an unlock window is open (it can only be a racing caller: the
-        // foreground app has no window) ends the window with a full lock.
-        if (windowOpen) lockInternal(clearClipboard = false)
+        // Changing the lock always locks: the new password must be the one that opens the app,
+        // and anything held under the old one (key passwords, an open unlock window) goes with it.
+        lockInternal(clearClipboard = true)
         return Outcome.Done
     }
 

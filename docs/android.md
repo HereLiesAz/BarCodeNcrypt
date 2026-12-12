@@ -284,9 +284,9 @@ always, at once: Lock now, screen off, changing or removing the lock, storage re
   registers a receiver for `ACTION_SCREEN_OFF` for the life of the process (not exported; no new
   permission) and calls `session.screenOff()`. Android never calls `onTerminate` on a device; the
   receiver goes away with the process, and `onTerminate` unregisters it where it is called.
-- **Changing the lock** while a window is open (only a racing caller can) ends the window with a
-  full lock. In the foreground the person has just proved the old password and stays where they
-  are.
+- **Changing the lock** always locks, in the foreground or with a window open: the person types
+  the new password to get back in, and anything held under the old one (key passwords, an open
+  window) is dropped.
 
 ### Threat tradeoff
 

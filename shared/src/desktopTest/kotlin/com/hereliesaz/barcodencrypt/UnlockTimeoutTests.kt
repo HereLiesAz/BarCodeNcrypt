@@ -306,7 +306,7 @@ class UnlockTimeoutTests {
     }
 
     @Test
-    fun `changing the lock while a window is open ends the window with a lock`() = runTest(UnconfinedTestDispatcher()) {
+    fun `changing the lock locks, with a window open or not`() = runTest(UnconfinedTestDispatcher()) {
         val h = unlocked(UnlockTimeout.Fifteen)
         val s = h.model.session
         h.leave()
@@ -317,6 +317,21 @@ class UnlockTimeoutTests {
         assertEquals(Phase.Locked, s.phase)
         assertNull(h.heldPassword())
         assertTrue(h.timer.live.isEmpty())
+    }
+
+    @Test
+    fun `changing the lock in the foreground locks at once and drops held passwords`() = runTest(UnconfinedTestDispatcher()) {
+        val h = unlocked(UnlockTimeout.Fifteen)
+        val s = h.model.session
+        s.draft.current = pw
+        s.draft.password = "another long pw"
+        s.draft.confirm = "another long pw"
+        assertEquals(Outcome.Done, s.changeLock())
+        assertEquals(Phase.Locked, s.phase)
+        assertNull(h.heldPassword())
+        s.draft.current = "another long pw"
+        assertEquals(Outcome.Done, s.unlock())
+        assertEquals(Phase.Ready, s.phase)
     }
 
     @Test

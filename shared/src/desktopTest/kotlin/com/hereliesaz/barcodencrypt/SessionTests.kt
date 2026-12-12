@@ -124,8 +124,7 @@ class SessionTests {
             assertNotNull(h.lockStore.record)
             assert(h.lockStore.record !== before)
 
-            // The new password is the one that unlocks.
-            assertEquals(ActState.Settled, h.model.sessionActs.lockNow.engage())
+            // Changing the lock locks, and the new password is the one that unlocks.
             assertEquals(Phase.Locked, s.phase)
             s.draft.current = "second password"
             assertEquals(ActState.Settled, h.model.sessionActs.unlock.engage())
