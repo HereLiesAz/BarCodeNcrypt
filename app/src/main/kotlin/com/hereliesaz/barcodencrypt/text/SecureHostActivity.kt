@@ -23,15 +23,17 @@ import com.hereliesaz.barcodencrypt.ui.Ink
 /**
  * What every activity that shows the app shares: the window is secure (no screenshot, no recents
  * thumbnail), it draws edge to edge on the app's black, it hosts the camera permission prompt, and
- * when it leaves the screen the app is scrubbed and locked again.
+ * when it leaves the screen the app is scrubbed and locked again (or, with the person's unlock
+ * timeout set, locked at the deadline: see `SessionState`).
  *
  * The permission host is here, not in the launcher alone, because any screen that draws the shared
  * `App` can reach a scan (share, then Contacts, then a key). The host is attached while the
  * activity is started and detached when it stops, so the activity on screen is the one that owns
  * the prompt, whichever order the system creates and destroys them in.
  *
- * Leaving the screen runs [com.hereliesaz.barcodencrypt.AppModel.scrub] (key passwords, drafts,
- * opened messages, undo snapshots) and then puts the lock back when there is one.
+ * Leaving the screen is reported to the session (`hostStarted`, `hostStopped`), which runs
+ * [com.hereliesaz.barcodencrypt.AppModel.scrub] (key passwords, drafts, opened messages, undo
+ * snapshots) and puts the lock back, now or at the deadline.
  */
 abstract class SecureHostActivity : ComponentActivity() {
     protected val container: AppContainer get() = (application as BarcodeApplication).container
@@ -50,6 +52,9 @@ abstract class SecureHostActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Back in the foreground: cancels an unlock window that has not passed (one that has is
+        // already a lock by the time this returns).
+        container.model.session.hostStarted()
         container.scanner.attach(cameraPermission)
     }
 
@@ -66,12 +71,12 @@ abstract class SecureHostActivity : ComponentActivity() {
 
     override fun onStop() {
         if (!isChangingConfigurations) {
-            // Leaving the app ends any scan, drops everything sensitive held in memory, and puts
-            // the lock back (when there is one).
+            // Leaving the app ends any scan.
             container.scanner.cancel()
-            container.model.scrub()
-            container.model.session.lockNow(clearClipboard = false)
         }
+        // The session decides: the last host to stop scrubs and locks at once, or, with an unlock
+        // timeout set, scrubs plaintext and keeps the session open until its deadline.
+        container.model.session.hostStopped(isChangingConfigurations)
         container.scanner.detach(cameraPermission)
         super.onStop()
     }

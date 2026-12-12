@@ -64,10 +64,15 @@ class ContactsState(
      * held here. A deleted contact or key can no longer be restored after this.
      */
     fun scrub() {
+        scrubDrafts()
+        pairings = pairings.map { if (it.password != null) it.copy(password = null) else it }
+    }
+
+    /** Like [scrub] but keeps the key passwords held for this session (the unlock window). */
+    fun scrubDrafts() {
         removedContacts.clear()
         removedPairings.clear()
         clearDraft()
-        pairings = pairings.map { if (it.password != null) it.copy(password = null) else it }
     }
 
     fun clearDraft() {

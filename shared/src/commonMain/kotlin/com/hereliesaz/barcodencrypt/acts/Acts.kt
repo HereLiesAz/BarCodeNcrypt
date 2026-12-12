@@ -4,6 +4,7 @@ import com.hereliesaz.barcodencrypt.ports.Contact
 import com.hereliesaz.barcodencrypt.ports.OpensChoice
 import com.hereliesaz.barcodencrypt.ports.StoredPairing
 import com.hereliesaz.barcodencrypt.ports.TtlChoice
+import com.hereliesaz.barcodencrypt.ports.UnlockTimeout
 import com.hereliesaz.barcodencrypt.state.ComposeState
 import com.hereliesaz.barcodencrypt.state.ContactsState
 import com.hereliesaz.barcodencrypt.state.OpenState
@@ -28,6 +29,7 @@ object Ids {
     val SettingsTtl = ElementId("settings.ttl")
     val SettingsOpens = ElementId("settings.opens")
     val SettingsMotion = ElementId("settings.motion")
+    val SettingsUnlock = ElementId("settings.unlock")
 
     val Contacts = ElementId("contacts.list")
     val NameField = ElementId("contact.new.name")
@@ -180,6 +182,12 @@ class SessionActs(private val s: SessionState) {
     fun opens(choice: OpensChoice): Act = Act.alter(
         id = "settings.opens.${choice.name}", subject = settings, property = "opens", target = Ids.SettingsOpens,
         perform = { s.updateSettings(s.settings.copy(opens = choice)) },
+    )
+
+    /** How long the app stays unlocked after it leaves the foreground. Off locks at once. */
+    fun unlockTimeout(choice: UnlockTimeout): Act = Act.alter(
+        id = "settings.unlock.${choice.name}", subject = settings, property = "unlockTimeout", target = Ids.SettingsUnlock,
+        perform = { s.updateSettings(s.settings.copy(unlockTimeout = choice)) },
     )
 
     val motion: Act = Act.alter(

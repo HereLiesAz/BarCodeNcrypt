@@ -53,7 +53,7 @@ The crypto package is reached only through `SecureChannel` and `PasswordLock`. H
 | 13 App association | removed: with no accessibility service there is no per-app state; the person chooses the entry point |
 | 14, 15, 21, 25, 26 | removed (key exchange, password fill, Google sign-in, autofill, Try It) |
 | 16-20 | permissions are resolved inside the platform seam (`ScanResult.PermissionDenied`) |
-| 22-24 Lock | `onboarding.lock`, `onboarding.decline`, `lock.unlock`, `settings.lock.set/change/remove/now` |
+| 22-24 Lock | `onboarding.lock`, `onboarding.decline`, `lock.unlock`, `settings.lock.set/change/remove/now`; `settings.unlock.Off/One/Five/Fifteen` (how long it stays unlocked after leaving) |
 
 ## Opening a message
 

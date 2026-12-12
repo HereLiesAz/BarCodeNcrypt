@@ -8,6 +8,7 @@ import com.hereliesaz.barcodencrypt.ports.AppSettingsStore
 import com.hereliesaz.barcodencrypt.ports.LockStore
 import com.hereliesaz.barcodencrypt.ports.OpensChoice
 import com.hereliesaz.barcodencrypt.ports.TtlChoice
+import com.hereliesaz.barcodencrypt.ports.UnlockTimeout
 
 /** One small named value on disk. Writes replace the whole value atomically. */
 interface BlobStore {
@@ -119,7 +120,7 @@ class SealedSettingsStore(private val blob: BlobStore, private val sealer: Field
         private val AAD = aad("settings")
 
         fun encode(s: AppSettings): String =
-            "onboarded=${s.onboarded}\nttl=${s.ttl.name}\nopens=${s.opens.name}\nreduceMotion=${s.reduceMotion}\n"
+            "onboarded=${s.onboarded}\nttl=${s.ttl.name}\nopens=${s.opens.name}\nreduceMotion=${s.reduceMotion}\nunlockTimeout=${s.unlockTimeout.name}\n"
 
         fun decode(text: String): AppSettings {
             val values = text.lineSequence().mapNotNull { line ->
@@ -132,6 +133,8 @@ class SealedSettingsStore(private val blob: BlobStore, private val sealer: Field
                 ttl = TtlChoice.entries.firstOrNull { it.name == values["ttl"] } ?: defaults.ttl,
                 opens = OpensChoice.entries.firstOrNull { it.name == values["opens"] } ?: defaults.opens,
                 reduceMotion = values["reduceMotion"]?.toBooleanStrictOrNull() ?: defaults.reduceMotion,
+                // Anything unrecognised is Off, never a longer window.
+                unlockTimeout = UnlockTimeout.entries.firstOrNull { it.name == values["unlockTimeout"] } ?: defaults.unlockTimeout,
             )
         }
     }

@@ -9,12 +9,13 @@ What is not done or not verified. Everything else is in the code and `docs/`.
   returned text replaces the selection.
 - Share target and keyboard: `getTextBeforeCursor` and `setSelection` in other apps' editors, and
   how the keyboard panel looks.
+- Unlock timeout on a device: activity start and stop order across entry points, the screen-off
+  receiver, `elapsedRealtime` across deep sleep, the timer in the background, the keyboard working
+  inside the window (`docs/android.md`).
 - Compose Hot Reload task name `hotRunDesktop`: written from the plugin's convention, not run here.
 
 ## Design limitations
 
-- With a lock set, leaving the app locks it, and the keyboard cannot unlock it. The keyboard works
-  only while the app is unlocked; the selection menu is the better path for most people.
 - No attempt limiter on the unlock screen beyond the Argon2 cost.
 - A barcode alone is guessable offline; a password is optional (`docs/crypto/protocol.md`). Decide
   whether to require one.

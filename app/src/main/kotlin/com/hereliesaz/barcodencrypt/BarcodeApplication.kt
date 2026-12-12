@@ -1,6 +1,11 @@
 package com.hereliesaz.barcodencrypt
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 
 /** Holds the composition root for the life of the process. */
 class BarcodeApplication : Application() {
@@ -13,8 +18,26 @@ class BarcodeApplication : Application() {
      */
     val container: AppContainer by lazy { AppContainer(this) }
 
+    /** Locks the session the moment the screen goes off, whatever the unlock timeout says. */
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF) container.model.session.screenOff()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         Thread({ container }, "bce-container").start()
+        // ACTION_SCREEN_OFF cannot be declared in the manifest; it is registered for the life of
+        // the process (it is the process that holds the unlock window, so the two end together).
+        ContextCompat.registerReceiver(
+            this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
+    override fun onTerminate() {
+        // Never called on a device (the process is simply killed); called by emulators and tests.
+        unregisterReceiver(screenOff)
+        super.onTerminate()
     }
 }

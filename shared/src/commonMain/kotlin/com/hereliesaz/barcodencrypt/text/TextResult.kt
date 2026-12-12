@@ -82,7 +82,7 @@ object TextWords {
         TextResult.Copied -> "Copied"
         is TextResult.NotEditable ->
             if (result.sealed != null) "This text cannot be changed. Copy the encrypted text instead" else "This text cannot be changed"
-        TextResult.AppLocked -> "BarCodeNcrypt is locked. Open the app to unlock it"
+        TextResult.AppLocked -> "BarCodeNcrypt is locked. Open the app to unlock it. In Settings it can stay unlocked for 1, 5 or 15 minutes after you leave"
         TextResult.SetupNeeded -> "Open BarCodeNcrypt once to finish setting it up"
         TextResult.NoKeys -> "There is no key yet. Add a contact and scan a barcode in the app"
         TextResult.NoRecipient -> "Choose who this is for"
