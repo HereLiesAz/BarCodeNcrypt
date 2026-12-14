@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="OverlayTests[desktop]" tests="25" skipped="0" failures="0" errors="0" timestamp="2026-12-14T10:58:17.834Z" hostname="vm" time="0.071">
+  <properties/>
+  <testcase name="a token without limits is opened as soon as the overlay is shown[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.009"/>
+  <testcase name="a token with an open limit is never opened until it is tapped, and then once[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.006"/>
+  <testcase name="leaving into an unlock window and an expired window both drop the plan[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.004"/>
+  <testcase name="overlapping bounds are pushed apart so every panel can be read[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.005"/>
+  <testcase name="two tokens in one node are both found[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.0"/>
+  <testcase name="text that only looks like a token is said to be no message[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.002"/>
+  <testcase name="the system page is offered only once the source is on[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.004"/>
+  <testcase name="only what could hold a token is kept[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.0"/>
+  <testcase name="locking drops the plan and the decoded text with it[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.004"/>
+  <testcase name="each source is its own opt-in and shows off, permission missing, ready[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.001"/>
+  <testcase name="a locked app opens nothing and shows no panels[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.002"/>
+  <testcase name="an app not set up says so and opens nothing[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.001"/>
+  <testcase name="a prefix alone is not a token[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.0"/>
+  <testcase name="the same token twice is opened once[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.002"/>
+  <testcase name="settings carry the three opt-ins, all off by default, and survive a round trip[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.007"/>
+  <testcase name="dismissing drops everything and a late result does not bring it back[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.005"/>
+  <testcase name="where the platform has no sources the section has nothing to say and nothing is ready[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.001"/>
+  <testcase name="many tokens are capped and the rest are counted[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.002"/>
+  <testcase name="a token split across nodes is joined in reading order and the bounds are united[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.0"/>
+  <testcase name="a node that is prose ends the join and is not taken[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.001"/>
+  <testcase name="node text never reaches a log through toString[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.003"/>
+  <testcase name="without any key every token says there is no key[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.005"/>
+  <testcase name="a panel without bounds still gets room[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.001"/>
+  <testcase name="a token from a stranger with no matching key says so[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.004"/>
+  <testcase name="a token inside prose is found with its node's bounds[desktop]" classname="com.hereliesaz.barcodencrypt.OverlayTests" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

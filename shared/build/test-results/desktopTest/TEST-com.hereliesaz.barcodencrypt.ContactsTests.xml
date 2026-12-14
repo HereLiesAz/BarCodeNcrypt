@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ContactsTests[desktop]" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-14T10:58:17.749Z" hostname="vm" time="0.02">
+  <properties/>
+  <testcase name="every way a scan can end maps to its own refusal[desktop]" classname="com.hereliesaz.barcodencrypt.ContactsTests" time="0.002"/>
+  <testcase name="deleting a key can be undone[desktop]" classname="com.hereliesaz.barcodencrypt.ContactsTests" time="0.003"/>
+  <testcase name="renaming needs a different, non-blank name[desktop]" classname="com.hereliesaz.barcodencrypt.ContactsTests" time="0.003"/>
+  <testcase name="deleting a contact leaves an inverse that brings the contact and its keys back[desktop]" classname="com.hereliesaz.barcodencrypt.ContactsTests" time="0.002"/>
+  <testcase name="a password can be scanned as well as typed[desktop]" classname="com.hereliesaz.barcodencrypt.ContactsTests" time="0.002"/>
+  <testcase name="saving a key is blocked until a barcode is scanned[desktop]" classname="com.hereliesaz.barcodencrypt.ContactsTests" time="0.003"/>
+  <testcase name="adding a contact needs a name[desktop]" classname="com.hereliesaz.barcodencrypt.ContactsTests" time="0.003"/>
+  <testcase name="restoring something that was never deleted is refused[desktop]" classname="com.hereliesaz.barcodencrypt.ContactsTests" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

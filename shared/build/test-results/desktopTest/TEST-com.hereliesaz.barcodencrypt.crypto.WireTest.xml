@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="WireTest[desktop]" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-14T10:58:20.797Z" hostname="vm" time="0.002">
+  <properties/>
+  <testcase name="headerRejectsTruncationAtEveryLength[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.WireTest" time="0.001"/>
+  <testcase name="headerRejectsOutOfRangeFields[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.WireTest" time="0.0"/>
+  <testcase name="envelopeRejectsEverythingElse[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.WireTest" time="0.0"/>
+  <testcase name="looksLikeEnvelopeIsAPrefixCheckOnly[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.WireTest" time="0.001"/>
+  <testcase name="headerRejectsBadMagicVersionAndFlags[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.WireTest" time="0.0"/>
+  <testcase name="envelopeRoundTripsAndToleratesReflowedWhitespace[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.WireTest" time="0.0"/>
+  <testcase name="headerRoundTripsForEveryFlagCombination[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.WireTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

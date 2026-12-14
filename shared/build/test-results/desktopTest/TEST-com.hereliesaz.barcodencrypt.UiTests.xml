@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="UiTests[desktop]" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-14T10:58:19.577Z" hostname="vm" time="0.992">
+  <properties/>
+  <testcase name="a lock keeps the app closed until the right password[desktop]" classname="com.hereliesaz.barcodencrypt.UiTests" time="0.094"/>
+  <testcase name="a pasted message opens and a stranger's text is named as such[desktop]" classname="com.hereliesaz.barcodencrypt.UiTests" time="0.143"/>
+  <testcase name="a contact can be added and opened, and the surface has no proven defects[desktop]" classname="com.hereliesaz.barcodencrypt.UiTests" time="0.173"/>
+  <testcase name="first run can decline the lock and reach home[desktop]" classname="com.hereliesaz.barcodencrypt.UiTests" time="0.06"/>
+  <testcase name="settings offers the unlock timeout, saves the choice, and has no proven defects[desktop]" classname="com.hereliesaz.barcodencrypt.UiTests" time="0.115"/>
+  <testcase name="the right password opens the app[desktop]" classname="com.hereliesaz.barcodencrypt.UiTests" time="0.072"/>
+  <testcase name="settings shows which build is running, and has no proven defects[desktop]" classname="com.hereliesaz.barcodencrypt.UiTests" time="0.078"/>
+  <testcase name="compose seals a message for a contact with a key[desktop]" classname="com.hereliesaz.barcodencrypt.UiTests" time="0.128"/>
+  <testcase name="unreadable storage is said plainly and the reset waits for the typed word[desktop]" classname="com.hereliesaz.barcodencrypt.UiTests" time="0.1"/>
+  <testcase name="home has no proven defects[desktop]" classname="com.hereliesaz.barcodencrypt.UiTests" time="0.027"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

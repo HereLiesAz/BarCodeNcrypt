@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="TextTests[desktop]" tests="39" skipped="0" failures="0" errors="0" timestamp="2026-12-14T10:58:19.345Z" hostname="vm" time="0.085">
+  <properties/>
+  <testcase name="an undo does not overwrite text that has changed since[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.003"/>
+  <testcase name="text with no token is not a message[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.001"/>
+  <testcase name="a target that refuses the write is reported the same way[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.002"/>
+  <testcase name="with no selection the whole text is encrypted[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.008"/>
+  <testcase name="a read-only target gets the token to copy and is left alone[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.003"/>
+  <testcase name="before first run is finished the app is not set up[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.002"/>
+  <testcase name="every result has its own words and an outcome[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.001"/>
+  <testcase name="outcomes map to honest refusals[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.0"/>
+  <testcase name="nothing selected and no text is refused[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.001"/>
+  <testcase name="encrypting replaces the selection and nothing else, and the other side opens it[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.004"/>
+  <testcase name="shared text goes to open when it holds a token and to compose otherwise[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.001"/>
+  <testcase name="a read-only staged target never changes[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.002"/>
+  <testcase name="decrypting in place on a read-only target is refused with nothing written[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.004"/>
+  <testcase name="the selection is what is acted on, else all of the text[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.0"/>
+  <testcase name="a decrypt that finds nothing is refused on the Act itself[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.003"/>
+  <testcase name="the selection menu decides from the content and the read-only flag[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.001"/>
+  <testcase name="undo with nothing to undo is refused[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.002"/>
+  <testcase name="with no key at all there is nothing to seal or open[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.001"/>
+  <testcase name="an expired token says expired[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.003"/>
+  <testcase name="attach loads the stored state itself[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.001"/>
+  <testcase name="an unreadable target is reported and not changed[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.001"/>
+  <testcase name="choosing someone without a key is refused[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.001"/>
+  <testcase name="a token inside prose ends where the base64 ends[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.001"/>
+  <testcase name="limits chosen for the text are sealed into the token[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.003"/>
+  <testcase name="several keys and no choice asks who it is for, and one key needs no choice[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.002"/>
+  <testcase name="a backwards or out of range selection is normalised[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.0"/>
+  <testcase name="an encrypt can be undone while the text is still what was written[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.002"/>
+  <testcase name="a token is found whole when it is the selection, even across line breaks[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.0"/>
+  <testcase name="detach lets go of every piece of the text[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.003"/>
+  <testcase name="decrypt is blocked until a token is present[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.002"/>
+  <testcase name="plaintext is written over the token only on request, and that too can be undone[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.004"/>
+  <testcase name="the staged target hands back the selection menu's result and undoes cleanly[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.003"/>
+  <testcase name="a locked app does nothing[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.001"/>
+  <testcase name="encrypt is blocked by the recipient, then the text, then goes[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.002"/>
+  <testcase name="a bare prefix and plain text are not tokens[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.0"/>
+  <testcase name="hiding drops the plaintext and the copy needs something to copy[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.004"/>
+  <testcase name="opening with a key that needs a password this device lacks says so[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.003"/>
+  <testcase name="a key made with a password this device does not hold needs it typed once[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.003"/>
+  <testcase name="a token no stored key opens says no match and how many keys were tried[desktop]" classname="com.hereliesaz.barcodencrypt.TextTests" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

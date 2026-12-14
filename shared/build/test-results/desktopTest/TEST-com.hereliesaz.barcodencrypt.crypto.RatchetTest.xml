@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="RatchetTest[desktop]" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-14T10:58:20.623Z" hostname="vm" time="0.103">
+  <properties/>
+  <testcase name="aGapBeyondTheSkipWindowIsRefused[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.035"/>
+  <testcase name="responderCannotSpeakFirst[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.001"/>
+  <testcase name="tamperingWithAnyByteFailsAndLeavesStateUsable[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.023"/>
+  <testcase name="delayedMessageFromBeforeADhStepStillDecrypts[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.001"/>
+  <testcase name="conversationAlternatesInBothDirections[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.002"/>
+  <testcase name="aForgedRatchetKeyDoesNotAdvanceTheReceiver[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.001"/>
+  <testcase name="aMessageDecryptsOnlyOnce[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.0"/>
+  <testcase name="aGapAtTheWindowEdgeIsAccepted[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.029"/>
+  <testcase name="stateCodecRoundTripsSkippedKeysExactly[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.002"/>
+  <testcase name="stateCodecRejectsMalformedBlobs[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.001"/>
+  <testcase name="aMessageForAnotherSessionIsRefused[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.001"/>
+  <testcase name="savedStateResumesTheConversation[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.002"/>
+  <testcase name="aWrongSharedKeyNeverAuthenticates[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.001"/>
+  <testcase name="aStashedKeyIsSingleUse[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.001"/>
+  <testcase name="outOfOrderDeliveryWithinTheWindowDecrypts[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.001"/>
+  <testcase name="everyMessageUsesADistinctKeyAndNonce[desktop]" classname="com.hereliesaz.barcodencrypt.crypto.RatchetTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

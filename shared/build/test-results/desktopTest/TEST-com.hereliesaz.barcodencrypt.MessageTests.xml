@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="MessageTests[desktop]" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-14T10:58:17.786Z" hostname="vm" time="0.044">
+  <properties/>
+  <testcase name="a message opened as often as allowed presents as exhausted[desktop]" classname="com.hereliesaz.barcodencrypt.MessageTests" time="0.006"/>
+  <testcase name="a message no stored key opens presents as no match and says how many keys were tried[desktop]" classname="com.hereliesaz.barcodencrypt.MessageTests" time="0.005"/>
+  <testcase name="encrypt is blocked by recipient, then by text, then seals a message[desktop]" classname="com.hereliesaz.barcodencrypt.MessageTests" time="0.003"/>
+  <testcase name="an expired message presents as expired[desktop]" classname="com.hereliesaz.barcodencrypt.MessageTests" time="0.003"/>
+  <testcase name="hiding puts the plaintext away[desktop]" classname="com.hereliesaz.barcodencrypt.MessageTests" time="0.004"/>
+  <testcase name="copy is blocked until there is something sealed and then copies exactly it[desktop]" classname="com.hereliesaz.barcodencrypt.MessageTests" time="0.003"/>
+  <testcase name="only contacts with a key can be written to[desktop]" classname="com.hereliesaz.barcodencrypt.MessageTests" time="0.001"/>
+  <testcase name="opening needs pasted text[desktop]" classname="com.hereliesaz.barcodencrypt.MessageTests" time="0.002"/>
+  <testcase name="not a message presents as not a message[desktop]" classname="com.hereliesaz.barcodencrypt.MessageTests" time="0.002"/>
+  <testcase name="limits come from the settings until the writer chooses[desktop]" classname="com.hereliesaz.barcodencrypt.MessageTests" time="0.003"/>
+  <testcase name="a message written on one device opens on another[desktop]" classname="com.hereliesaz.barcodencrypt.MessageTests" time="0.004"/>
+  <testcase name="an extra word the sender used can be supplied when it was not stored[desktop]" classname="com.hereliesaz.barcodencrypt.MessageTests" time="0.005"/>
+  <testcase name="with no keys at all the result still says no match[desktop]" classname="com.hereliesaz.barcodencrypt.MessageTests" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="AuditFixTests[desktop]" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-14T10:58:17.370Z" hostname="vm" time="0.377">
+  <properties/>
+  <testcase name="a failed wipe leaves the app unreadable and says so[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.111"/>
+  <testcase name="a platform that could not open storage starts unreadable[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.033"/>
+  <testcase name="detaching while the write is in flight records nothing for the new target[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.151"/>
+  <testcase name="unreadable settings next to a lock are an unreadable state, not defaults[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.003"/>
+  <testcase name="decrypted text on the clipboard is cleared by a deliberate lock but not by leaving the app[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.019"/>
+  <testcase name="detaching while a message is being read reveals nothing[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.006"/>
+  <testcase name="scrub also drops what an extra keyboard holder was working on[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.002"/>
+  <testcase name="detaching while the field is being read stops the write[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.003"/>
+  <testcase name="a stored lock always starts locked, whatever the settings say[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.002"/>
+  <testcase name="an unreadable lock is an unreadable state, not no lock[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.001"/>
+  <testcase name="a second tap while an operation runs is ignored and busy is shown[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.005"/>
+  <testcase name="declining or setting a lock never overwrites a lock that exists[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.002"/>
+  <testcase name="looking at a token never opens it[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.006"/>
+  <testcase name="resetting is blocked until the confirmation is typed, then wipes once[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.002"/>
+  <testcase name="after locking no state holder keeps plaintext, passwords or undo snapshots[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.018"/>
+  <testcase name="putting plaintext in place compares the whole token, not its prefix[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.01"/>
+  <testcase name="the reset is refused outside the unreadable state[desktop]" classname="com.hereliesaz.barcodencrypt.AuditFixTests" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
