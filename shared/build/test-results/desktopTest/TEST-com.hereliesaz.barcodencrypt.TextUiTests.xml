@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="TextUiTests[desktop]" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T10:58:19.432Z" hostname="vm" time="0.142">
-  <properties/>
-  <testcase name="encrypting the selection hands back the token, and the screen has no proven defects[desktop]" classname="com.hereliesaz.barcodencrypt.TextUiTests" time="0.09"/>
-  <testcase name="decrypting shows the message and writes nothing[desktop]" classname="com.hereliesaz.barcodencrypt.TextUiTests" time="0.052"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>
