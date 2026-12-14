@@ -23,6 +23,8 @@ kotlin {
         commonMain.dependencies {
             api(libs.conveyance.core)
             implementation(libs.conveyance.compose)
+            // The convey UI library (package compose.conveyance): not the Conveyance SDK above.
+            implementation(libs.convey)
             // api: the Android app module implements `BarcodeScanner.Surface()` and needs these types.
             api(compose.runtime)
             api(compose.foundation)

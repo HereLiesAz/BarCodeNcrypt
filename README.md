@@ -73,6 +73,15 @@ tasks/    the redesign plan, its review, and lessons learned
 scripts/  repository checks (documentation links)
 ~~~
 
+## UI dependencies
+
+`shared` depends on two libraries with similar names, both resolved from JitPack. They are different projects:
+
+- **Conveyance SDK** (`conveyance-core`, `conveyance-compose`, package `com.hereliesaz.conveyance`): the Acts model the app is built on.
+- **convey** (`com.github.HereLiesAz.convey:convey`, package `compose.conveyance`): the Compose Multiplatform UI library. It is on the classpath but no screen uses it yet. Its `conveyance-core` pin (0.5.6) is raised to ours (0.5.8) by Gradle. `ConveyDependencyTests` checks that both resolve side by side with no duplicate classes.
+
+Versions are in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
+
 ## Documentation
 
 - [`docs/INDEX.md`](docs/INDEX.md): index

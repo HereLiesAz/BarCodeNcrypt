@@ -26,3 +26,6 @@ keystore.properties
 *.keystore
 
 .ideaz/
+
+# Gradle build outputs in any module
+**/build/

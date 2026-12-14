@@ -5,6 +5,10 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The convey UI library 0.8.12 (`compose.conveyance`) as a dependency of `shared`, beside the Conveyance SDK. No screen uses it yet.
+
 ## [0.10.0] - 2026-12-12
 
 First release built and published by the central workflows. Apart from the About line, the app is
